@@ -40,4 +40,23 @@ No APKs, user data, account tokens or signing keys are included. This is an inde
 ## Available patches
 
 <!-- PATCHES_START -->
+> **[v1.0.0](https://github.com/HaoDH/vbook-patche/releases/tag/v1.0.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;2 patches total
+<details open>
+<summary>📦 vBook&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
+<br>
+
+**Package name:** `com.vbook.android`
+
+**🎯 Supported versions:**
+
+| 1.2.5 |
+| :---: |
+
+| 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
+|----------|----------------|-----------|
+| [Local Premium state](#local-premium-state) | Enable device-side Premium state for the authorized vBook 1.2.5 test build. Server entitlements are unchanged. |  |
+| [Local installer test](#local-installer-test) | Skip the Play installer gate in an authorized local test build. Does not change server integrity checks. |  |
+
+</details>
+
 <!-- PATCHES_END -->
