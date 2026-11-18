@@ -2,7 +2,7 @@
 
 Custom Morphe patches for the authorized local vBook 1.2.5 test build (`com.vbook.android`, original version code 27).
 
-**Status: source prepared; compilation and Morphe end-to-end verification are pending. Do not treat this source repository as a working release until a successful build is published.**
+**Android device behavior has not yet been verified end to end through Morphe. Use only published release artifacts whose build completed successfully.**
 
 ## Included patches
 
@@ -36,3 +36,8 @@ Morphe may sign with a different key from the previously supplied test XAPK. Imp
 ## Scope and attribution
 
 No APKs, user data, account tokens or signing keys are included. This is an independent project, not an official Morphe release. Based on the [official Morphe patches template](https://github.com/MorpheApp/morphe-patches-template); see `LICENSE` and `NOTICE`.
+
+## Available patches
+
+<!-- PATCHES_START -->
+<!-- PATCHES_END -->
