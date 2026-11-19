@@ -1,6 +1,7 @@
 package app.haodh.vbook
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.string
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
@@ -19,19 +20,30 @@ private val vBook = Compatibility(
     name = "vBook",
     packageName = "com.vbook.android",
     apkFileType = ApkFileType.XAPK,
-    targets = listOf(AppTarget(version = "1.2.5"))
+    targets = listOf(AppTarget(version = "1.2.6"), AppTarget(version = "1.2.5"))
 )
 
 @Suppress("unused")
 val premiumPatch = patch(
     name = "Local Premium state",
-    description = "Enable device-side Premium state for the authorized vBook 1.2.5 test build. Server entitlements are unchanged.",
+    description = "Enable device-side Premium state for the authorized vBook 1.2.5 and 1.2.6 test builds. Server entitlements are unchanged.",
     default = true
 ) {
     compatibleWith(vBook)
     execute {
-        // shortcut: obfuscated class names are pinned to 1.2.5; re-inspect before adding versions.
-        for (type in listOf("Le7j;", "Lj5j;")) {
+        val userStateType = Fingerprint(
+            name = "toString",
+            parameters = emptyList(),
+            returnType = "Ljava/lang/String;",
+            filters = listOf(string("UserState(isLogin="))
+        ).method.definingClass
+        // shortcut: class mappings cover only inspected releases; re-inspect before adding versions.
+        val (accountType, combinedType) = when (userStateType) {
+            "Le7j;" -> "Lj5j;" to "Lafd;"
+            "Le8j;" -> "Lh6j;" to "Lufd;"
+            else -> error("Unexpected UserState class: $userStateType")
+        }
+        for (type in listOf(userStateType, accountType)) {
             val method = Fingerprint(definingClass = type, name = "<init>", returnType = "V").method
             check(method.parameterTypes.getOrNull(5) == "Z") { "Unexpected Premium constructor: $type" }
             val instructions = method.implementation!!.instructions
@@ -45,7 +57,7 @@ val premiumPatch = patch(
             method.addInstruction(matches.single(), "const/4 p6, 0x1")
         }
         val method = Fingerprint(
-            definingClass = "Lafd;",
+            definingClass = combinedType,
             name = "invokeSuspend",
             parameters = listOf("Ljava/lang/Object;"),
             returnType = "Ljava/lang/Object;"
