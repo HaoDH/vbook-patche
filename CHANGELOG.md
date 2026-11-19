@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/HaoDH/vbook-patche/compare/v1.0.0...v1.1.0) (2026-11-19)
+
+### ✨ New Features
+
+* support vBook 1.2.6 while retaining 1.2.5 compatibility ([fa2af14](https://github.com/HaoDH/vbook-patche/commit/fa2af1405a4bc41e0a54a1463b4c8e9936da0545))
+
 ## [1.1.0-dev.1](https://github.com/HaoDH/vbook-patche/compare/v1.0.0...v1.1.0-dev.1) (2026-11-19)
 
 ### ✨ New Features
