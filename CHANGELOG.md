@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/HaoDH/vbook-patche/compare/v1.1.0...v1.2.0) (2026-11-21)
+
+### ✨ New Features
+
+* support vBook 1.2.7 with inspected Premium class mappings ([55282e4](https://github.com/HaoDH/vbook-patche/commit/55282e4a240b62e2b6605f8430e9d4e28802eb53))
+
 ## [1.1.0](https://github.com/HaoDH/vbook-patche/compare/v1.0.0...v1.1.0) (2026-11-19)
 
 ### ✨ New Features
