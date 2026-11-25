@@ -72,6 +72,50 @@ var CE_STYLES = {
     modern: 'Tiếng Việt hiện đại, hội thoại tự nhiên; không tự đổi bối cảnh, địa danh, tên riêng hoặc tiền tệ.'
 };
 
+// Every provider speaks the OpenAI chat-completions shape, so changing provider is only a URL + key + model swap.
+// thinking:{type:'disabled'} is DeepSeek-only; other providers reject unknown fields, so send it only for DeepSeek.
+var CE_PROVIDERS = {
+    deepseek:   {name:'DeepSeek',   url:'https://api.deepseek.com/chat/completions',                               keyConfig:'api_key',            thinking:true,  maxTokens:65536, jsonMode:true},
+    gemini:     {name:'Gemini',     url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', keyConfig:'gemini_api_key',     thinking:false, maxTokens:65536, jsonMode:true},
+    openrouter: {name:'OpenRouter', url:'https://openrouter.ai/api/v1/chat/completions',                            keyConfig:'openrouter_api_key', thinking:false, maxTokens:32768, jsonMode:true},
+    groq:       {name:'Groq',       url:'https://api.groq.com/openai/v1/chat/completions',                          keyConfig:'groq_api_key',       thinking:false, maxTokens:32768, jsonMode:true},
+    custom:     {name:'Tùy chỉnh',  url:'',                                                                         keyConfig:'custom_api_key',     thinking:false, maxTokens:0,     jsonMode:true}
+};
+
+// The vBook model picker (model.js) doubles as the provider picker: each entry carries its provider and the id sent upstream.
+// remote:'' means the upstream model id is typed into that provider's config field (openrouter_model/groq_model/custom_model).
+var CE_MODELS = [
+    {id:'deepseek-flash',    provider:'deepseek',   remote:'deepseek-flash',           name:'DeepSeek Flash',                description:'Trả phí, rẻ, mặc định; không suy luận dài.'},
+    {id:'deepseek-v4-pro',   provider:'deepseek',   remote:'deepseek-v4-pro',          name:'DeepSeek V4 Pro',               description:'Trả phí, ưu tiên chất lượng; đắt hơn Flash.'},
+    {id:'gemini-flash-lite', provider:'gemini',     remote:'gemini-flash-lite-latest', name:'Gemini Flash-Lite (miễn phí)',  description:'Miễn phí ~500 lượt/ngày. Dữ liệu bản free có thể được Google dùng để huấn luyện.'},
+    {id:'gemini-flash',      provider:'gemini',     remote:'gemini-flash-latest',      name:'Gemini Flash (miễn phí)',       description:'Miễn phí, chất lượng hơn nhưng rất ít lượt/ngày.'},
+    {id:'openrouter-free',   provider:'openrouter', remote:'',                         name:'OpenRouter (model free)',       description:'Miễn phí ~50 lượt/ngày. Nhập ID model vào ô OpenRouter.'},
+    {id:'groq-free',         provider:'groq',       remote:'',                         name:'Groq (miễn phí)',               description:'Miễn phí, rất nhanh, hạn mức token/ngày. Nhập ID model vào ô Groq.'},
+    {id:'custom',            provider:'custom',     remote:'',                         name:'Tùy chỉnh (OpenAI-compatible)', description:'Tự nhập endpoint, API key và ID model.'}
+];
+
+function ceModelInfo(id) {
+    for (var i = 0; i < CE_MODELS.length; i++) if (CE_MODELS[i].id === id) return CE_MODELS[i];
+    return CE_MODELS[0];
+}
+
+function ceNormalizeUrl(url) {
+    url = String(url || '').trim().replace(/\/+$/, '');
+    if (!url) return '';
+    return /\/chat\/completions$/.test(url) ? url : url + '/chat/completions';
+}
+
+function ceProviderContext(modelId) {
+    var info = ceModelInfo(modelId), base = CE_PROVIDERS[info.provider];
+    return {
+        provider: info.provider, name: base.name, label: info.name,
+        url: info.provider === 'custom' ? ceNormalizeUrl(ceConfig('custom_base_url', '')) : base.url,
+        remote: info.remote || ceConfig(info.provider + '_model', '').trim(),
+        key: ceConfig(base.keyConfig, '').trim(),
+        thinking: base.thinking, maxTokens: base.maxTokens, jsonMode: base.jsonMode
+    };
+}
+
 function ceConfig(key, fallback) {
     var value = localConfig.getItem(key);
     return value === null || value === undefined || value === '' ? fallback : String(value);
@@ -89,8 +133,7 @@ function ceStylePrompt(style) {
 function ceSettings(model, style) {
     var book = ceBook();
     var id = book && book.id ? String(book.id) : '';
-    model = model || ceConfig('translate_model', 'deepseek-flash');
-    if (model !== 'deepseek-flash' && model !== 'deepseek-v4-pro') model = 'deepseek-flash';
+    model = ceModelInfo(model || ceConfig('translate_model', 'deepseek-flash')).id;
     style = style || ceConfig('translate_style', 'natural');
     if (!Object.prototype.hasOwnProperty.call(CE_STYLES, style) && !localDatabase.get('', CE_PROMPT_TABLE, style)) style = 'natural';
     var instructions = ceConfig(id ? 'instructions_' + id : 'instructions', ceConfig('instructions', ''));
@@ -101,8 +144,13 @@ function ceSettings(model, style) {
     options.autoMemory = options.autoMemory && options.useMemory;
     options.memoryRows = options.useMemory ? ceLoadMemory(id) : [];
     options.prompt = cePrompt(options);
+    options.providerCtx = ceProviderContext(model);
+    options.fallback = ceConfig('fallback_deepseek', 'true') === 'true';
+    // DeepSeek signatures stay byte-identical to 1.3.x so paid chapters are reused; other providers also key on the
+    // upstream model id, so changing openrouter_model/groq_model/custom_model re-edits instead of serving a stale result.
+    var sigModel = model + (options.providerCtx.provider !== 'deepseek' && options.providerCtx.remote ? '@' + options.providerCtx.remote : '');
     // Learning new names must not invalidate already-paid chapters on every read.
-    options.signature = JSON.stringify([CE_VERSION, model, options.prompt, options.useMemory,
+    options.signature = JSON.stringify([CE_VERSION, sigModel, options.prompt, options.useMemory,
         ceConfig(id ? 'memory_revision_' + id : 'memory_revision', ceConfig('memory_revision','1'))]);
     return options;
 }
@@ -170,43 +218,71 @@ function cePrompt(options) {
         'Trả JSON duy nhất {"text":"toàn bộ chương đã biên tập"}; text được xuống dòng tự do, không đánh ID, không HTML/Markdown/giải thích.';
 }
 
-function ceChapterRequest(text, options) {
-    var key = ceConfig('api_key', '').trim();
-    if (!key) throw new Error('Chưa nhập API key DeepSeek trong cài đặt extension.');
-    var response, prompt = options.prompt + ceMemoryContext(text, options);
-    if (options.autoMemory) prompt += '\nThêm "terms":[["loại","tên nguyên dạng"],...] tối đa 8; loại character, place hoặc term. Chỉ tên rõ ràng có nguyên dạng ở cả đầu vào và đầu ra; không đại từ/suy đoán. Không có: [].';
+function ceError(message, retryable) {
+    var e = new Error(message); e.retryable = retryable; return e;
+}
+
+// One OpenAI-style chat-completions call against a single provider. Retryable errors (quota/rate/auth/server/cut-off/bad
+// output) let ceChapterRequest fall back to DeepSeek; a non-retryable error surfaces as-is.
+function ceProviderRequest(prompt, text, ctx) {
+    if (!ctx.url) throw ceError('Chưa cấu hình endpoint cho ' + ctx.name + ' trong cài đặt extension.', true);
+    if (!ctx.key) throw ceError('Chưa nhập API key ' + ctx.name + ' trong cài đặt extension.', true);
+    if (!ctx.remote) throw ceError('Chưa nhập ID model cho ' + ctx.name + ' trong cài đặt extension.', true);
+    var payload = {model:ctx.remote, temperature:0.2, stream:false,
+        messages:[{role:'system',content:prompt},{role:'user',content:text}]};
+    if (ctx.jsonMode) payload.response_format = {type:'json_object'};
+    if (ctx.maxTokens) payload.max_tokens = ctx.maxTokens;
+    if (ctx.thinking) payload.thinking = {type:'disabled'};
+    var response;
     try {
-        response = fetch('https://api.deepseek.com/chat/completions', {
+        response = fetch(ctx.url, {
             method:'POST', timeout:180000,
-            headers:{'Content-Type':'application/json','Authorization':'Bearer ' + key},
-            body:JSON.stringify({model:options.model,thinking:{type:'disabled'},temperature:0.2,max_tokens:65536,stream:false,
-                response_format:{type:'json_object'},messages:[{role:'system',content:prompt},{role:'user',content:text}]})
+            headers:{'Content-Type':'application/json','Authorization':'Bearer ' + ctx.key},
+            body:JSON.stringify(payload)
         });
-    } catch (e) { throw new Error('Không kết nối được DeepSeek. Kiểm tra mạng rồi thử lại.'); }
+    } catch (e) { throw ceError('Không kết nối được ' + ctx.name + '. Kiểm tra mạng rồi thử lại.', true); }
     if (!response.ok) {
-        var messages = {401:'API key không hợp lệ.',402:'Tài khoản DeepSeek không đủ số dư.',403:'DeepSeek từ chối yêu cầu.',429:'DeepSeek đang giới hạn tốc độ. Thử lại sau.'};
-        throw new Error(messages[response.status] || ('DeepSeek báo lỗi HTTP ' + response.status + '.'));
+        var retry = response.status === 429 || response.status === 401 || response.status === 402 || response.status === 403 || response.status >= 500;
+        var messages = {401:'API key ' + ctx.name + ' không hợp lệ.',402:'Tài khoản ' + ctx.name + ' không đủ số dư.',
+            403:ctx.name + ' từ chối yêu cầu.',429:ctx.name + ' đang giới hạn tốc độ hoặc đã hết hạn mức miễn phí.'};
+        throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry);
     }
     var result, choice, data;
     try { result = JSON.parse(response.text()); choice = result.choices[0]; }
-    catch (e2) { throw new Error('DeepSeek trả về dữ liệu không hợp lệ; chưa lưu chương.'); }
-    if (!choice || choice.finish_reason !== 'stop') throw new Error('Kết quả chưa hoàn chỉnh hoặc bị cắt; chưa lưu chương. Không tự gửi lại để tránh tính phí lặp.');
+    catch (e2) { throw ceError(ctx.name + ' trả về dữ liệu không hợp lệ; chưa lưu chương.', true); }
+    if (!choice || choice.finish_reason !== 'stop') throw ceError('Kết quả ' + ctx.name + ' chưa hoàn chỉnh hoặc bị cắt; chưa lưu chương.', true);
     try { data = JSON.parse(choice.message.content); }
-    catch (e3) { throw new Error('DeepSeek trả sai JSON; chưa lưu chương.'); }
-    if (!data || typeof data.text !== 'string' || !data.text.trim()) throw new Error('DeepSeek không trả toàn văn trong trường text; chưa lưu chương.');
+    catch (e3) { throw ceError(ctx.name + ' trả sai JSON; chưa lưu chương.', true); }
+    if (!data || typeof data.text !== 'string' || !data.text.trim()) throw ceError(ctx.name + ' không trả toàn văn trong trường text; chưa lưu chương.', true);
     var edited = data.text.replace(/\r\n?/g, '\n').trim();
     // Reject obvious summaries, without imposing paragraph counts or claiming semantic verification.
     if (text.length >= 1000 && edited.length < text.length * 0.2)
-        throw new Error('Kết quả ngắn bất thường, có thể đã tóm tắt hoặc thiếu nội dung; chưa lưu chương. Kiểm tra prompt riêng.');
+        throw ceError('Kết quả ' + ctx.name + ' ngắn bất thường, có thể đã tóm tắt hoặc thiếu nội dung; chưa lưu chương.', true);
     return {text:edited,terms:data.terms};
+}
+
+function ceChapterRequest(text, options) {
+    var prompt = options.prompt + ceMemoryContext(text, options);
+    if (options.autoMemory) prompt += '\nThêm "terms":[["loại","tên nguyên dạng"],...] tối đa 8; loại character, place hoặc term. Chỉ tên rõ ràng có nguyên dạng ở cả đầu vào và đầu ra; không đại từ/suy đoán. Không có: [].';
+    var primary = options.providerCtx;
+    try {
+        return ceProviderRequest(prompt, text, primary);
+    } catch (e) {
+        // Free providers run out of quota; fall back once to paid DeepSeek Flash. Never DeepSeek -> DeepSeek, so no double billing.
+        if (e.retryable && options.fallback && primary.provider !== 'deepseek' && ceConfig('api_key', '').trim()) {
+            console.log('Nguồn ' + primary.name + ' lỗi: ' + e.message + ' Tự chuyển sang DeepSeek Flash.');
+            return ceProviderRequest(prompt, text, ceProviderContext('deepseek-flash'));
+        }
+        throw e;
+    }
 }
 
 function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.3.0: dùng lại toàn chương đã lưu.'); return cached; }
-    console.log('Editor 1.3.0: gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt; AI tự sửa ngắt dòng.');
+    if (cached !== null) { console.log('Editor 1.4.0: dùng lại toàn chương đã lưu.'); return cached; }
+    console.log('Editor 1.4.0: gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt; AI tự sửa ngắt dòng.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),

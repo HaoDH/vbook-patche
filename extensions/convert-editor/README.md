@@ -1,18 +1,18 @@
-# DeepSeek – Biên tập truyện convert 1.3.0
+# DeepSeek – Biên tập truyện convert 1.4.0
 
 Biên tập truyện **đã convert sang tiếng Việt (QT/Hán Việt)** thành tiếng Việt tự nhiên. Bản 1.3.0 gửi **nguyên chương trong một yêu cầu** để AI có đủ ngữ cảnh và tự sửa xuống dòng, như khi dán toàn văn lên web. Không chia nhóm đoạn, không gắn ID, không buộc số đoạn kết quả bằng bản gốc.
 
 ## Cập nhật trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **8**, tương ứng **1.3.0**. Không gỡ extension để cập nhật.
+2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **9**, tương ứng **1.4.0**. Không gỡ extension để cập nhật.
 3. Mở cài đặt extension, giữ/nhập DeepSeek API key. Trong cài đặt dịch của truyện chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**.
-4. Tải lại chương. Nhật ký mới có dòng **Editor 1.3.0: gửi nguyên chương … ký tự trong 1 lượt** hoặc dùng lại toàn chương đã lưu.
+4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.0: gửi nguyên chương … ký tự trong 1 lượt** hoặc dùng lại toàn chương đã lưu.
 
 Đường dẫn ZIP trong nguồn giữ cố định để các lần cập nhật dùng cùng định danh:
 https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
-Nếu cần ZIP thủ công: `vbook-convert-editor-1.3.0.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
+Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.0.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
 
 ## Cách biên tập nguyên chương
 
@@ -35,9 +35,31 @@ AI có thể sửa sai hoặc bỏ ý dù phản hồi kết thúc bình thườ
 
 Nếu dừng ở giữa khoảng, chương đã lưu vẫn giữ và được dùng lại khi chạy tiếp. Chương đang lỗi không có kết quả hoàn chỉnh để lưu. Không có bộ lập lịch nền hoặc tự biên tập các chương tiếp theo khi chỉ đọc một chương.
 
+## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.0)
+
+Bản 1.4.0 thêm lựa chọn nguồn AI ngoài DeepSeek, chọn ngay trong **bộ chọn model** của truyện. Tất cả đều dùng chuẩn OpenAI chat-completions nên chỉ khác endpoint, API key và ID model.
+
+| Model trong bộ chọn | Nguồn | Chi phí | Hạn mức tham khảo | Ghi chú |
+|---|---|---|---|---|
+| DeepSeek Flash | api.deepseek.com | Trả phí, rẻ (mặc định) | — | Như trước |
+| DeepSeek V4 Pro | api.deepseek.com | Trả phí, đắt hơn | — | Chất lượng cao hơn |
+| Gemini Flash-Lite (miễn phí) | Google AI Studio | Miễn phí | ~500 lượt/ngày | Dữ liệu bản free có thể được Google dùng để huấn luyện |
+| Gemini Flash (miễn phí) | Google AI Studio | Miễn phí | rất ít lượt/ngày | Chất lượng hơn Lite |
+| OpenRouter (model free) | openrouter.ai | Miễn phí | ~50 lượt/ngày | Nhập ID model `:free` vào ô OpenRouter |
+| Groq (miễn phí) | groq.com | Miễn phí | token/ngày | Nhanh; nhập ID model vào ô Groq |
+| Tùy chỉnh | tự nhập | Tùy nguồn | — | Nhập endpoint + key + model (vd Z.ai GLM) |
+
+Các con số hạn mức lấy từ trang tổng hợp bên thứ ba (tháng 9–11/2026) và có thể thay đổi; kiểm tra lại với trang chính thức của từng nhà cung cấp.
+
+**Cấu hình:** mở cài đặt extension, nhập API key cho nguồn muốn dùng (ô DeepSeek, Gemini, OpenRouter, Groq hoặc Tùy chỉnh), rồi trong cài đặt dịch của truyện chọn model tương ứng.
+
+**Tự chuyển về DeepSeek:** bật sẵn ở ô *“Tự chuyển sang DeepSeek khi nguồn free lỗi”*. Khi nguồn miễn phí hết hạn mức (HTTP 429), lỗi khóa hoặc bị cắt, extension tự dùng **DeepSeek Flash** cho đúng chương đó nếu đã nhập DeepSeek API key (lượt đó tính phí DeepSeek). Không bao giờ gọi lặp DeepSeek→DeepSeek nên không tính phí hai lần. Tắt ô này nếu chỉ muốn dùng nguồn miễn phí và chấp nhận báo lỗi khi hết hạn mức.
+
+**Cache theo nguồn:** chương biên tập bằng nguồn/model nào thì lưu riêng theo nguồn đó. Đổi sang model khác sẽ biên tập lại (có thể tốn hạn mức/phí); đổi về đúng model cũ thì dùng lại bản đã lưu.
+
 ## Prompt và bộ nhớ tên
 
-Giữ các cấu hình đã có: API key, model, văn phong, yêu cầu riêng và thuật ngữ từng truyện. **DeepSeek Flash** là mặc định, có thể chọn **DeepSeek V4 Pro**. Thinking được tắt để ưu tiên tốc độ.
+Giữ các cấu hình đã có: API key, model, văn phong, yêu cầu riêng và thuật ngữ từng truyện. **DeepSeek Flash** là mặc định, ngoài ra có **DeepSeek V4 Pro** và các nguồn miễn phí ở bảng trên. Với DeepSeek, thinking được tắt để ưu tiên tốc độ; các nguồn khác không gửi tham số riêng của DeepSeek.
 
 Prompt hệ thống có các biến:
 
@@ -64,7 +86,8 @@ Có thể tắt tự học hoặc tắt dùng bộ nhớ. Tự học không làm
 - **Cache từng đoạn của 1.2.x không dùng cho chế độ nguyên chương.** Các bảng cũ không bị xóa, nhưng chương cần biên tập lại một lần để AI có ngữ cảnh toàn chương và sửa lại bố cục. Việc này có phí API.
 - API key và bộ nhớ tên được giữ khi cập nhật cùng đường dẫn cố định. Gỡ extension sẽ xóa dữ liệu riêng theo cơ chế vBook.
 - Cache dùng chung cho trang đọc và A–B khi toàn văn sau chuẩn hóa khớp. Cách ứng dụng cung cấp/chia nội dung khác nhau có thể làm giảm khả năng dùng lại.
-- Chỉ gửi tới `https://api.deepseek.com/chat/completions`, không qua máy chủ trung gian. Khóa nằm trong cấu hình vBook, không có trong ZIP; không cam kết là kho khóa mã hóa.
+- Chỉ gửi trực tiếp tới endpoint của nguồn đang chọn (`api.deepseek.com`, `generativelanguage.googleapis.com`, `openrouter.ai`, `api.groq.com` hoặc endpoint tùy chỉnh bạn nhập), không qua máy chủ trung gian. Mỗi khóa chỉ gửi tới đúng nguồn của nó. Khóa nằm trong cấu hình vBook, không có trong ZIP; không cam kết là kho khóa mã hóa.
+- Nguồn miễn phí có thể dùng dữ liệu gửi lên để huấn luyện (rõ nhất là bản free của Gemini). Cân nhắc trước khi gửi nội dung nhạy cảm; muốn riêng tư hơn thì dùng DeepSeek trả phí.
 - Nội dung chương và hướng dẫn/tên liên quan được gửi tới DeepSeek. API tính phí theo tài khoản của bạn; ít lượt gọi hơn không bảo đảm một tỷ lệ tiết kiệm cố định.
 
 ## Kiểm tra
