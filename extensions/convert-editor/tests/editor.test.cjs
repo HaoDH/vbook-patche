@@ -24,8 +24,13 @@ function host(settings={}) {
       const reply=state.respond?state.respond(input):state.reply===undefined?input.map(x=>'Đã sửa: '+x):state.reply;
       return {ok:state.status===200,status:state.status,text:()=>state.status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify({paragraphs:reply,terms:state.terms})}}]})};
     }});
-  context.load=name=>vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context,{filename:name});
-  state.run=(name,...args)=>{context.load(name);return context.execute(...args);};
+  // vBook 1.2.9 inlines only the entry script's imports; it has no runtime load().
+  state.run=(name,...args)=>{
+    const entry=fs.readFileSync(path.join(root,name),'utf8');
+    const compiled=entry.replace(/load\(['"](.*?\.js)['"]\);?/g,(_,file)=>fs.readFileSync(path.join(root,file),'utf8'));
+    vm.runInContext(compiled,context,{filename:name});
+    return context.execute(...args);
+  };
   return state;
 }
 test('live editing returns Vietnamese paragraphs and reuses saved results',()=>{
@@ -188,4 +193,29 @@ test('duplicate paragraph IDs are rejected and automatic memory respects per-tab
   const full=host();for(let i=0;i<200;i++)full.rows.set('book-1|ce_characters|Nhân Vật '+i,'Nhân Vật '+i);
   full.terms=[['character','Lâm Phàm']];assert.equal(full.run('translate.js','Lâm Phàm đến.','vi','qaa','chapterContent').code,0);
   assert.ok(!full.rows.has('book-1|ce_characters|Lâm Phàm'));
+});
+
+test('fresh install exposes API settings globally and in a book with native single-pass imports',()=>{
+  const h=host({api_key:''});
+  for (const book of ['', 'book-1']) {
+    h.book=book;
+    const result=h.run('config.js');
+    assert.equal(result.code,0);
+    assert.equal(result.data.api_key.mode,'input');
+    assert.equal(result.data.api_key.default,'');
+    assert.equal(result.data.use_memory.mode,'toggle');
+    assert.ok(result.data.system_prompt);
+  }
+  assert.equal(h.calls.length,0);
+});
+
+test('opening repaired settings preserves the saved API key and paid editing cache',()=>{
+  const h=host();
+  h.run('translate.js','Lâm Phàm đến.','vi','qaa','chapterContent');
+  const saved=[...h.rows.entries()].filter(([key])=>key.includes('|edited_paragraphs|'));
+  h.run('config.js');
+  assert.equal(h.settings.api_key,'test-key');
+  assert.deepEqual([...h.rows.entries()].filter(([key])=>key.includes('|edited_paragraphs|')),saved);
+  assert.equal(h.run('translate.js','Lâm Phàm đến.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,1);
 });

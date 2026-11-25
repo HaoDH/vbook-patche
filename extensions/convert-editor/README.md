@@ -2,6 +2,29 @@
 
 Extension `translate` cho vBook. Đầu vào là truyện **đã convert sang tiếng Việt (QT/Hán Việt)**; đầu ra là bản biên tập tiếng Việt tự nhiên hơn. Đây không phải công cụ dịch lại từ nguyên văn tiếng Trung đã thất lạc.
 
+## Bản 1.2.1 — khôi phục cấu hình và nguồn cập nhật cố định
+
+Sửa lỗi toàn bộ cài đặt trống, không hiện ô DeepSeek API key ở 1.2.0. Nguyên nhân: vBook 1.2.9 chỉ chèn trực tiếp các tệp load() trong script đầu vào, không tải đệ quy. Đã gộp phần bộ nhớ vào tệp dùng chung và sửa kiểm thử cho đúng cơ chế native. Không đổi prompt hoặc khóa cache từ 1.2.0.
+
+### Cài từ nguồn để cập nhật trong vBook
+
+1. Vào quản lý tiện ích mở rộng → quản lý/thêm nguồn. Thêm URL dưới đây (nếu đã có thì làm mới nguồn):
+
+https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
+
+2. Mở nguồn HaoDH – vBook Extensions, chọn DeepSeek – Biên tập truyện convert, cài bản metadata version 5 (1.2.1).
+3. Mở cài đặt extension, nhập API key nếu chưa có. Từ trong truyện, chọn lại extension này, nguồn Việt convert và đích Tiếng Việt – biên tập; tải lại chương.
+4. Lần sau làm mới nguồn/kiểm tra cập nhật trong vBook và chọn Cập nhật. Không gỡ extension để cập nhật.
+
+ZIP dùng trong nguồn nay có đường dẫn cố định:
+https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
+
+vBook tạo định danh từ đường dẫn tải, nên các URL có số phiên bản trước đây có thể tạo bản riêng. Chuyển từ ZIP thủ công hoặc URL cũ sang nguồn cố định có thể cần chọn lại engine và nhập lại khóa một lần; cache/bộ nhớ của định danh cũ không tự chuyển sang định danh mới. Không cần gỡ bản cũ để thử bản sửa; chỉ dùng một bản trong cài đặt dịch của truyện. Không hứa giữ dữ liệu khi chuyển định danh hoặc sau khi đã gỡ cài đặt.
+
+Với các lần cập nhật sau từ cùng nguồn cố định, đường dẫn và khóa cấu hình không đổi để vBook cập nhật cùng bản. Bản 1.2.1 không xóa dữ liệu hay tự đặt lại API key. Chưa xác nhận thao tác nâng cấp trên điện thoại.
+
+Đã chạy 26 kiểm thử mô phỏng, gồm tải tệp một tầng như vBook, cấu hình khi cài mới trong/ngoài truyện, giữ khóa và cache khi mở cài đặt. Không gọi API trả phí.
+
 ## Bản 1.2.0: sửa lỗi số đoạn và bộ nhớ cục bộ
 
 Gắn ID cho từng đoạn vào/ra để ghép đúng thứ tự. Khi DeepSeek trả thiếu/thừa đoạn hoặc sai cấu trúc, chia đôi nhóm để thử lại tối đa 2 lượt bổ sung. Chỉ lưu kết quả hợp lệ; phần thành công được giữ để tiếp tục. Các lượt thử lại có thể tính phí API.
@@ -18,7 +41,7 @@ Kiểm tra: 24 tests mô phỏng đều đạt. Chưa chạy API trả phí, đo
 
 ## Cài và đọc ngay trong chương
 
-1. Chép `vbook-convert-editor-1.2.0.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
+1. Chép `vbook-convert-editor-1.2.1.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
 2. Mở truyện convert, mở cài đặt dịch của **truyện đó**, chọn **DeepSeek – Biên tập truyện convert**.
 3. Chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**. Không dùng đích **Tiếng Việt** thông thường. Bản 1.1.1 khai báo nguồn `vi`, đích riêng `qaa` với tên tiếng Việt; prompt vẫn yêu cầu biên tập tiếng Việt. Mã đích riêng tránh điều kiện bỏ qua cùng ngôn ngữ của vBook; không giả đầu vào là tiếng Trung.
 4. Mở cài đặt extension từ truyện, nhập DeepSeek API key của bạn. Chọn model **DeepSeek Flash** hoặc **DeepSeek V4 Pro** và văn phong trong các bộ chọn của vBook. Flash là mặc định.
@@ -56,7 +79,7 @@ Phần xử lý A–B chạy trong màn hình action của vBook; extension khô
 
 ## Cấu hình prompt như DeepSeek Translate — bản 1.1.0
 
-Giữ nguyên tên extension và nguồn khi cập nhật ZIP để vBook có thể nhận diện bản cập nhật. Không gỡ bản cũ trước chỉ để cập nhật: gỡ extension sẽ xóa dữ liệu của nó. Nếu vBook báo tạo thêm một extension riêng, dừng và kiểm tra trước khi xóa bản cũ.
+Giữ nguyên đường dẫn ZIP trong nguồn để vBook nhận diện cùng bản cập nhật; chỉ giữ tên là chưa đủ. Xem hướng dẫn chuyển nguồn cố định ở đầu tài liệu. Không gỡ bản cũ trước chỉ để cập nhật: gỡ extension sẽ xóa dữ liệu của nó. Nếu vBook báo tạo thêm một extension riêng, dừng và kiểm tra trước khi xóa bản cũ.
 
 ### 1. Prompt hệ thống biên tập
 
@@ -161,4 +184,6 @@ Mẫu DeepSeek chính thức: https://github.com/Darkrai9x/vbook-extensions/tree
 DeepSeek models và API: https://api-docs.deepseek.com/quick_start/pricing/
 
 Mã xử lý biên tập viết riêng cho extension này; không đóng gói lại mã/biểu tượng của extension mẫu. Không phải sản phẩm chính thức của vBook hoặc DeepSeek.
+
+
 

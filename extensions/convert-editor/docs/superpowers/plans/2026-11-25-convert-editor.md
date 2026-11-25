@@ -41,3 +41,6 @@ Oversized paragraphs, duplicate text/cache collisions, malformed provider JSON, 
 
 ## Update 1.2.0
 User authorized same-call local name learning, superseding earlier no-learning scope. Indexed paragraphs and bounded two-half retries address screenshot count error. 24 mock tests pass; no paid API/device validation.
+
+## Update 1.2.1
+Confirmed APK i8f inlines loads from entry only; dgg returns raw imported text. Recursive mock hid nested memory.js failure. Reproduced ReferenceError with native-shaped one-pass imports, merged memory into common, 26 tests pass. APK ct6 hashes catalog path for ID: publish fixed raw URL extensions/convert-editor.zip permanently. Migration from versioned/local ZIP IDs may require one-time reconfiguration; no destructive uninstall or automatic DB migration. Prompt/cache version unchanged from 1.2.0.
