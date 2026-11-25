@@ -1,18 +1,18 @@
-# DeepSeek – Biên tập truyện convert 1.4.0
+# DeepSeek – Biên tập truyện convert 1.4.1
 
 Biên tập truyện **đã convert sang tiếng Việt (QT/Hán Việt)** thành tiếng Việt tự nhiên. Bản 1.3.0 gửi **nguyên chương trong một yêu cầu** để AI có đủ ngữ cảnh và tự sửa xuống dòng, như khi dán toàn văn lên web. Không chia nhóm đoạn, không gắn ID, không buộc số đoạn kết quả bằng bản gốc.
 
 ## Cập nhật trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **9**, tương ứng **1.4.0**. Không gỡ extension để cập nhật.
+2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **10**, tương ứng **1.4.1**. Không gỡ extension để cập nhật.
 3. Mở cài đặt extension, giữ/nhập DeepSeek API key. Trong cài đặt dịch của truyện chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**.
-4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.0: gửi nguyên chương … ký tự trong 1 lượt** hoặc dùng lại toàn chương đã lưu.
+4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.1: gửi nguyên chương … ký tự trong 1 lượt** hoặc dùng lại toàn chương đã lưu.
 
 Đường dẫn ZIP trong nguồn giữ cố định để các lần cập nhật dùng cùng định danh:
 https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
-Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.0.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
+Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.1.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
 
 ## Cách biên tập nguyên chương
 
@@ -35,9 +35,9 @@ AI có thể sửa sai hoặc bỏ ý dù phản hồi kết thúc bình thườ
 
 Nếu dừng ở giữa khoảng, chương đã lưu vẫn giữ và được dùng lại khi chạy tiếp. Chương đang lỗi không có kết quả hoàn chỉnh để lưu. Không có bộ lập lịch nền hoặc tự biên tập các chương tiếp theo khi chỉ đọc một chương.
 
-## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.0)
+## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.1)
 
-Bản 1.4.0 thêm lựa chọn nguồn AI ngoài DeepSeek, chọn ngay trong **bộ chọn model** của truyện. Tất cả đều dùng chuẩn OpenAI chat-completions nên chỉ khác endpoint, API key và ID model.
+Bản 1.4.1 thêm lựa chọn nguồn AI ngoài DeepSeek, chọn ngay trong **bộ chọn model** của truyện. Tất cả đều dùng chuẩn OpenAI chat-completions nên chỉ khác endpoint, API key và ID model.
 
 | Model trong bộ chọn | Nguồn | Chi phí | Hạn mức tham khảo | Ghi chú |
 |---|---|---|---|---|

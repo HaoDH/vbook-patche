@@ -281,8 +281,8 @@ function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.4.0: dùng lại toàn chương đã lưu.'); return cached; }
-    console.log('Editor 1.4.0: gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt; AI tự sửa ngắt dòng.');
+    if (cached !== null) { console.log('Editor 1.4.1: dùng lại toàn chương đã lưu.'); return cached; }
+    console.log('Editor 1.4.1: gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt; AI tự sửa ngắt dòng.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
