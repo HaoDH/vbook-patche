@@ -15,7 +15,7 @@ for name in manifest['script'].values():
 for source in (root / 'src').glob('*.js'):
     assert not re.search(r'sk-[A-Za-z0-9]{16,}', source.read_text(encoding='utf-8')), 'Embedded API key'
 
-plugin = output / 'vbook-convert-editor-1.1.1.zip'
+plugin = output / 'vbook-convert-editor-1.2.0.zip'
 files = [root / 'plugin.json', root / 'README.md', *sorted((root / 'src').glob('*.js'))]
 with zipfile.ZipFile(plugin, 'w', zipfile.ZIP_DEFLATED) as archive:
     for path in files:
@@ -24,7 +24,7 @@ with zipfile.ZipFile(plugin) as archive:
     assert archive.testzip() is None
     assert all('src/' + name in archive.namelist() for name in manifest['script'].values())
 
-source_zip = output / 'vbook-convert-editor-1.1.1-source.zip'
+source_zip = output / 'vbook-convert-editor-1.2.0-source.zip'
 with zipfile.ZipFile(source_zip, 'w', zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(root.rglob('*')):
         if path.is_file() and '.git' not in path.parts:

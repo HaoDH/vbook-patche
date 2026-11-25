@@ -2,9 +2,23 @@
 
 Extension `translate` cho vBook. Đầu vào là truyện **đã convert sang tiếng Việt (QT/Hán Việt)**; đầu ra là bản biên tập tiếng Việt tự nhiên hơn. Đây không phải công cụ dịch lại từ nguyên văn tiếng Trung đã thất lạc.
 
+## Bản 1.2.0: sửa lỗi số đoạn và bộ nhớ cục bộ
+
+Gắn ID cho từng đoạn vào/ra để ghép đúng thứ tự. Khi DeepSeek trả thiếu/thừa đoạn hoặc sai cấu trúc, chia đôi nhóm để thử lại tối đa 2 lượt bổ sung. Chỉ lưu kết quả hợp lệ; phần thành công được giữ để tiếp tục. Các lượt thử lại có thể tính phí API.
+
+Prompt mặc định ngắn hơn; mỗi nhóm tối đa 9.000 ký tự / 40 đoạn. Chưa đo tốc độ bằng API thật. Nếu đã lưu prompt riêng, xóa ô prompt hệ thống để dùng mặc định gọn mới.
+
+Bật Dùng bộ nhớ cục bộ và Tự ghi nhớ trong lúc biên tập. Tối đa 8 tên được học từ cùng phản hồi, phải có trong cả đầu vào và đầu ra; không gọi API phân tích riêng, không đoán vai vế/giới tính, không ghi đè tên đã lưu. Mỗi bảng tự học tối đa 200 mục. Chỉ đưa tối đa 16 mục liên quan / khoảng 1.500 ký tự vào yêu cầu.
+
+Mở cài đặt extension từ truyện để sửa ba bảng nhân vật, địa điểm và thuật ngữ/tổ chức. Key là tên gốc, value là cách viết muốn giữ. Mỗi truyện lưu riêng. Tự học không vô hiệu kết quả đã biên tập. Sau khi sửa tên thủ công, tăng Phiên bản bộ nhớ của truyện rồi tải lại chương nếu muốn biên tập lại cả đoạn đã lưu; có thể tốn phí API. Biến {memory_prompt} vẫn là thuật ngữ nhập thủ công; bộ nhớ tự học được nối riêng.
+
+Cập nhật extension hiện có lên metadata version 4, giữ đích Tiếng Việt – biên tập, tải lại chương lỗi. Không gỡ extension vì sẽ mất dữ liệu riêng. Bản 1.2.0 đổi prompt/quy ước: cache 1.1.x không được dùng lại, có thể phát sinh phí biên tập lại; các cấu hình và bảng dữ liệu cũ không bị xóa.
+
+Kiểm tra: 24 tests mô phỏng đều đạt. Chưa chạy API trả phí, đo thời gian thực tế hoặc xác nhận trên điện thoại. Chưa có phản hồi API gốc của chương 242 để tái hiện chính xác; đã kiểm thử loại lỗi trong ảnh.
+
 ## Cài và đọc ngay trong chương
 
-1. Chép `vbook-convert-editor-1.1.1.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
+1. Chép `vbook-convert-editor-1.2.0.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
 2. Mở truyện convert, mở cài đặt dịch của **truyện đó**, chọn **DeepSeek – Biên tập truyện convert**.
 3. Chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**. Không dùng đích **Tiếng Việt** thông thường. Bản 1.1.1 khai báo nguồn `vi`, đích riêng `qaa` với tên tiếng Việt; prompt vẫn yêu cầu biên tập tiếng Việt. Mã đích riêng tránh điều kiện bỏ qua cùng ngôn ngữ của vBook; không giả đầu vào là tiếng Trung.
 4. Mở cài đặt extension từ truyện, nhập DeepSeek API key của bạn. Chọn model **DeepSeek Flash** hoặc **DeepSeek V4 Pro** và văn phong trong các bộ chọn của vBook. Flash là mặc định.
@@ -118,9 +132,9 @@ Bản 1.1.0 thay prompt mặc định và khóa bộ nhớ; các kết quả t�
 - Khóa bộ nhớ bao gồm nội dung gốc, model, văn phong, chỉ dẫn, thuật ngữ và phiên bản prompt. Có kiểm tra nội dung chính xác để tránh nhầm khi hash trùng.
 - Các đoạn đã lưu được dùng lại mà không cần thêm lượt API. Nếu vBook chia đoạn ở ranh giới khác, phần chưa khớp có thể phải gọi lại; không bảo đảm không tốn thêm token trong mọi kiểu chia nội dung của ứng dụng.
 - Đổi prompt/thuật ngữ/model sẽ cần biên tập lại. **Tải lại chương** sau khi đổi để bỏ qua cache riêng của vBook; cache của ứng dụng không biết mọi thay đổi trong cấu hình extension.
-- JSON lỗi, thiếu/thừa đoạn, đoạn trống và phản hồi bị cắt đều bị từ chối trước khi lưu nhóm đoạn đó. Các nhóm đã xử lý thành công trước đó vẫn được giữ.
+- Kết quả sai cấu trúc được thử lại hai nhóm nhỏ, tối đa 2 lượt bổ sung; chỉ lưu đoạn hợp lệ. Các phần thành công vẫn được giữ.
 - Gỡ extension sẽ xóa bộ nhớ biên tập của extension theo cơ chế vBook. Nó không xóa sách gốc.
-- Không tự gọi thêm API để học tên hoặc phân tích nhân vật; yêu cầu và bảng thuật ngữ do người dùng nhập.
+- Học tên trong cùng phản hồi biên tập; không gọi API phân tích riêng.
 
 ## Khóa API, chi phí và giới hạn
 
@@ -147,3 +161,4 @@ Mẫu DeepSeek chính thức: https://github.com/Darkrai9x/vbook-extensions/tree
 DeepSeek models và API: https://api-docs.deepseek.com/quick_start/pricing/
 
 Mã xử lý biên tập viết riêng cho extension này; không đóng gói lại mã/biểu tượng của extension mẫu. Không phải sản phẩm chính thức của vBook hoặc DeepSeek.
+

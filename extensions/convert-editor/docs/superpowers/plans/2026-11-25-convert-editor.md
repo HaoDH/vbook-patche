@@ -38,3 +38,6 @@ Oversized paragraphs, duplicate text/cache collisions, malformed provider JSON, 
 - Ruling: no auto name-learning calls or background scheduler; these are outside the approved minimal scope.
 - 1.1.0: User requested prompt configuration modeled on DeepSeek Translate. Added editable global system_prompt, six compatible placeholders, shared editable genre prompt table with custom picker IDs; retained existing book instructions/glossary keys. Rendered prompt is included in cache identity for both live reader and batch. JSON contract remains fixed outside user template. Added two regression tests (13 total).
 - 1.1.1: User reported successful batch with no reader change. Root cause: official APK class i4j.g() normalizes languages through xda.c() -> Locale.getLanguage() and rejects source language equal to target; initialization disables reader translation for such a book. Added gate regression test (red on old declaration, green after target change) and local diagnostic action. 15 tests pass. Prompt/cache signature unchanged to retain paid batch results from 1.1.0. Device verification outstanding.
+
+## Update 1.2.0
+User authorized same-call local name learning, superseding earlier no-learning scope. Indexed paragraphs and bounded two-half retries address screenshot count error. 24 mock tests pass; no paid API/device validation.

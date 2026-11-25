@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.join(__dirname,'..','src');
 function host(settings={}) {
-  const state={settings:{api_key:'test-key',...settings},rows:new Map(),calls:[],logs:[],book:'book-1',status:200,finish:'stop',bad:false,
+  const state={settings:{api_key:'test-key',...settings},rows:new Map(),calls:[],logs:[],book:'book-1',status:200,finish:'stop',bad:false,terms:[],
     toc:[{id:'a',position:0},{id:'s_section_1',position:1},{id:'b',position:2},{id:'c',position:4}],
     chapters:{0:'Đoạn một.',2:'Đoạn hai.',4:'Đoạn ba.'}};
   const context=vm.createContext({JSON,Math,Date,String,Number,Array,Object,RegExp,parseInt,isNaN,
@@ -14,13 +14,15 @@ function host(settings={}) {
     localBook:{getInfo:()=>({id:state.book,lastReadChapterIndex:0}),getTableOfContent:()=>state.toc,
       getChapterContent:p=>state.chapters[p]===undefined?null:{content:{raw:state.chapters[p]}}},
     localDatabase:{get:(b,t,k)=>state.rows.get(b+'|'+t+'|'+k)??null,
+      count:(b,t)=>[...state.rows.keys()].filter(key=>key.startsWith(b+'|'+t+'|')).length,
       list:(b,t)=>[...state.rows.entries()].filter(([key])=>key.startsWith(b+'|'+t+'|')).map(([key,value])=>({key:key.slice((b+'|'+t+'|').length),value})),
       upsert:(b,t,k,v)=>{state.rows.set(b+'|'+t+'|'+k,v);return true;}},
     console:{log:s=>state.logs.push(s)},
     fetch:(url,options)=>{
       const body=JSON.parse(options.body);state.calls.push({url,options,body});
-      const input=JSON.parse(body.messages[1].content).paragraphs;
-      return {ok:state.status===200,status:state.status,text:()=>state.status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify({paragraphs:state.reply===undefined?input.map(x=>'Đã sửa: '+x):state.reply})}}]})};
+      const input=JSON.parse(body.messages[1].content).paragraphs.map(p=>typeof p==='string'?p:p.text);
+      const reply=state.respond?state.respond(input):state.reply===undefined?input.map(x=>'Đã sửa: '+x):state.reply;
+      return {ok:state.status===200,status:state.status,text:()=>state.status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify({paragraphs:reply,terms:state.terms})}}]})};
     }});
   context.load=name=>vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context,{filename:name});
   state.run=(name,...args)=>{context.load(name);return context.execute(...args);};
@@ -49,7 +51,7 @@ test('nonchapter text is passed through without spending API calls',()=>{
 test('long paragraph is split safely and no chunk is lost',()=>{
   const h=host();const text=Array.from({length:1800},(_,i)=>'nội_dung_'+i).join(' ');const r=h.run('translate.js',text,'','vi','chapterContent');
   assert.equal(r.code,0);assert.ok(h.calls.length>1);
-  const inputs=h.calls.flatMap(c=>JSON.parse(c.body.messages[1].content).paragraphs);
+  const inputs=h.calls.flatMap(c=>JSON.parse(c.body.messages[1].content).paragraphs.map(p=>p.text));
   assert.equal(inputs.join(' '),text);assert.ok(inputs.every(s=>s.length<=4000));
 });
 test('batch uses inclusive one-based TOC order and shares cache with live reader',()=>{
@@ -121,4 +123,69 @@ test('language diagnostic explains cached batch results versus live display with
   const h=host({translate_from_language:'vi',translate_to_language:'vi'});
   let r=h.run('check-language.js');assert.equal(r.code,1);assert.match(r.data,/Tiếng Việt – biên tập/);
   h.settings.translate_to_language='qaa';r=h.run('check-language.js');assert.equal(r.code,0);assert.match(r.data,/tải lại chương/);assert.equal(h.calls.length,0);
+});
+test('names and places are learned in the same call, reused by the next paragraph and isolated by book',()=>{
+  const h=host();h.terms=[['character','Lâm Phàm'],['place','Thanh Vân Sơn']];
+  h.run('translate.js','Lâm Phàm đến Thanh Vân Sơn.','vi','qaa','chapterContent');
+  assert.equal(h.calls.length,1);
+  assert.equal(h.rows.get('book-1|ce_characters|Lâm Phàm'),'Lâm Phàm');
+  assert.equal(h.rows.get('book-1|ce_places|Thanh Vân Sơn'),'Thanh Vân Sơn');
+  h.terms=[];h.run('translate.js','Lâm Phàm quay lại.','vi','qaa','chapterContent');
+  assert.match(h.calls[1].body.messages[0].content,/BỘ NHỚ/);assert.match(h.calls[1].body.messages[0].content,/Lâm Phàm/);
+  assert.ok(!h.calls[1].body.messages[0].content.includes('Thanh Vân Sơn'));
+  h.book='book-2';h.run('translate.js','Lâm Phàm quay lại.','vi','qaa','chapterContent');
+  assert.ok(!h.calls[2].body.messages[0].content.includes('Lâm Phàm'));
+});
+test('auto memory never overwrites manual canonical names and does not invalidate already paid cache',()=>{
+  const h=host();h.rows.set('book-1|ce_characters|Lâm Phàm','Lâm Phàm (giữ đúng tên)');h.terms=[['character','Lâm Phàm']];
+  h.run('translate.js','Lâm Phàm xuất hiện.','vi','qaa','chapterContent');
+  assert.equal(h.rows.get('book-1|ce_characters|Lâm Phàm'),'Lâm Phàm (giữ đúng tên)');
+  h.run('translate.js','Lâm Phàm xuất hiện.','vi','qaa','chapterContent');assert.equal(h.calls.length,1);
+  h.settings.memory_revision='2';h.run('translate.js','Lâm Phàm xuất hiện.','vi','qaa','chapterContent');assert.equal(h.calls.length,2);
+});
+test('memory rejects invented, generic, excessively long or unsupported terms',()=>{
+  const h=host();h.terms=[['character','Không Có Trong Truyện'],['character','Hắn'],['url','Lâm Phàm'],['place','A'.repeat(100)],['character','Lâm Phàm']];
+  h.run('translate.js','Lâm Phàm đi rồi.','vi','qaa','chapterContent');
+  const memory=[...h.rows.keys()].filter(k=>/\|ce_(characters|places|terms)\|/.test(k));
+  assert.deepEqual(memory,['book-1|ce_characters|Lâm Phàm']);
+});
+test('compact default prompt and disabled thinking use one request for a normal long chapter',()=>{
+  const h=host();h.run('translate.js','A'.repeat(3900)+'\n'+'B'.repeat(3900),'vi','qaa','chapterContent');
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0].body.thinking.type,'disabled');
+  assert.ok(h.calls[0].body.messages[0].content.length<1450);
+});
+test('memory switches disable learning or recall without extra calls',()=>{
+  const h=host({auto_memory:'false'});h.terms=[['character','Lâm Phàm']];h.run('translate.js','Lâm Phàm đến.','vi','qaa','chapterContent');
+  assert.equal([...h.rows.keys()].filter(k=>k.includes('|ce_characters|')).length,0);
+  h.settings.use_memory='false';h.rows.set('book-1|ce_characters|Lâm Phàm','Tên chuẩn');
+  h.run('translate.js','Lâm Phàm đi.','vi','qaa','chapterContent');assert.ok(!h.calls[1].body.messages[0].content.includes('Tên chuẩn'));
+});
+test('out-of-order indexed paragraphs are aligned by ID without dropping text',()=>{
+  const h=host();h.respond=()=>[{id:1,text:'Đoạn B đã sửa.'},{id:0,text:'Đoạn A đã sửa.'}];
+  const r=h.run('translate.js','Đoạn A.\nĐoạn B.','vi','qaa','chapterContent');assert.equal(r.code,0);assert.equal(r.data,'Đoạn A đã sửa.\nĐoạn B đã sửa.');assert.equal(h.calls.length,1);
+});
+test('paragraph count failures retry smaller groups at most twice and keep successful text cached',()=>{
+  const h=host();h.respond=input=>input.length>1?['Bị gộp thành một đoạn.']:[{id:0,text:'Đã sửa: '+input[0]}];
+  const r=h.run('translate.js','Đoạn A.\nĐoạn B.','vi','qaa','chapterContent');assert.equal(r.code,0);assert.equal(h.calls.length,3);
+  assert.equal(r.data,'Đã sửa: Đoạn A.\nĐã sửa: Đoạn B.');
+  h.run('translate.js','Đoạn A.\nĐoạn B.','vi','qaa','chapterContent');assert.equal(h.calls.length,3);
+  const bad=host();bad.respond=()=>[];assert.equal(bad.run('translate.js','A\nB\nC\nD','vi','qaa','chapterContent').code,1);assert.ok(bad.calls.length<=3);assert.equal(bad.rows.size,0);
+});
+test('successful repair half is cached even if the other half hits a billing error',()=>{
+  const h=host();h.respond=input=>{
+    if(input.length>1)return [];
+    if(input[0]==='B')h.status=402;
+    return [{id:0,text:'Sửa '+input[0]}];
+  };
+  assert.equal(h.run('translate.js','A\nB','vi','qaa','chapterContent').code,1);assert.equal(h.calls.length,3);
+  assert.equal([...h.rows.keys()].filter(k=>k.includes('|edited_paragraphs|')).length,1);
+  h.status=200;h.respond=input=>input.map((t,id)=>({id,text:'Sửa '+t}));
+  assert.equal(h.run('translate.js','A\nB','vi','qaa','chapterContent').data,'Sửa A\nSửa B');assert.equal(h.calls.length,4);
+});
+test('duplicate paragraph IDs are rejected and automatic memory respects per-table limit',()=>{
+  const h=host();h.respond=()=>[{id:0,text:'A'},{id:0,text:'B'}];
+  assert.equal(h.run('translate.js','A\nB','vi','qaa','chapterContent').code,1);assert.equal(h.rows.size,0);
+  const full=host();for(let i=0;i<200;i++)full.rows.set('book-1|ce_characters|Nhân Vật '+i,'Nhân Vật '+i);
+  full.terms=[['character','Lâm Phàm']];assert.equal(full.run('translate.js','Lâm Phàm đến.','vi','qaa','chapterContent').code,0);
+  assert.ok(!full.rows.has('book-1|ce_characters|Lâm Phàm'));
 });
