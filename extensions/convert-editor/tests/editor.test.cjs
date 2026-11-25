@@ -23,7 +23,8 @@ function host(settings={}) {
       const input=body.messages[1].content;
       const reply=state.respond?state.respond(input):state.reply===undefined?'Đã sửa: '+input:state.reply;
       const payload=state.payload?state.payload(input):{text:reply,terms:state.terms};
-      return {ok:state.status===200,status:state.status,text:()=>state.status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify(payload)}}]})};
+      const status=state.statusFor?state.statusFor(url,state.calls.length):state.status;
+      return {ok:status===200,status:status,text:()=>status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify(payload)}}]})};
     }});
   // vBook 1.2.9 inlines only the entry script's imports; it has no runtime load().
   state.run=(name,...args)=>{
@@ -202,4 +203,50 @@ test('action previews the selected chapter range without spending API calls',()=
   const h=host({chapter_from:'2',chapter_to:'3'});h.toc[2].title={raw:'Chương hai'};h.toc[3].title={raw:'Chương ba'};
   const result=h.run('action.js');assert.match(result.data.edit_range.description,/Chương hai/);assert.match(result.data.edit_range.description,/Chương ba/);
   assert.equal(h.calls.length,0);
+});
+
+test('model picker exposes DeepSeek plus the free providers',()=>{
+  const ids=host().run('model.js').data.map(m=>m.id);
+  for(const id of ['deepseek-flash','deepseek-v4-pro','gemini-flash-lite','openrouter-free','groq-free','custom'])
+    assert.ok(ids.includes(id),id);
+});
+
+test('a free provider routes to its own endpoint without DeepSeek-only fields',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,1);assert.match(h.calls[0].url,/generativelanguage\.googleapis\.com/);
+  assert.equal(h.calls[0].options.headers.Authorization,'Bearer g-key');
+  assert.equal(h.calls[0].body.model,'gemini-flash-lite-latest');assert.equal(h.calls[0].body.thinking,undefined);
+});
+
+test('a free provider over quota falls back once to paid DeepSeek Flash',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.statusFor=url=>url.includes('deepseek')?200:429;
+  assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,2);assert.match(h.calls[0].url,/googleapis/);assert.match(h.calls[1].url,/api\.deepseek\.com/);
+  assert.equal(h.calls[1].body.model,'deepseek-flash');assert.equal(h.calls[1].body.thinking.type,'disabled');
+  assert.ok([...h.rows.keys()].some(k=>k.includes('|edited_chapters|')));
+});
+
+test('fallback is skipped when turned off or when no DeepSeek key is set',()=>{
+  const off=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key',fallback_deepseek:'false'});off.status=429;
+  assert.equal(off.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);assert.equal(off.calls.length,1);
+  const noKey=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key',api_key:''});noKey.status=429;
+  assert.equal(noKey.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);assert.equal(noKey.calls.length,1);
+});
+
+test('custom provider normalizes the base URL and requires an explicit model id',()=>{
+  const h=host({translate_model:'custom',custom_api_key:'c-key',custom_base_url:'https://host/v1',custom_model:'glm-4.6-flash',api_key:''});
+  h.respond=input=>input;
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls[0].url,'https://host/v1/chat/completions');assert.equal(h.calls[0].body.model,'glm-4.6-flash');
+  const noModel=host({translate_model:'custom',custom_api_key:'c-key',custom_base_url:'https://host/v1',api_key:''});
+  assert.equal(noModel.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);assert.equal(noModel.calls.length,0);
+});
+
+test('free and DeepSeek results cache separately so switching provider does not reuse the other',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.run('translate.js','Cùng một chương.','vi','qaa','chapterContent');assert.equal(h.calls.length,1);
+  h.settings.translate_model='deepseek-flash';h.run('translate.js','Cùng một chương.','vi','qaa','chapterContent');
+  assert.equal(h.calls.length,2);assert.match(h.calls[1].url,/api\.deepseek\.com/);
 });
