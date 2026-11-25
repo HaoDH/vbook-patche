@@ -50,3 +50,6 @@ User requested repair of soft-wrapped sentence fragments, e.g. tu vi / từ nguy
 
 ## Update 1.2.3
 Repeated screenshot proves one-level half repair can still fail; raw provider response unavailable. Read user chapter URL: 153 normalized paragraphs. Cache only explicit unique valid partial IDs, request missing IDs, keep two-extra-call bound, reduce default group to20 and offer single-paragraph text-envelope compatibility. Counts/build-only diagnostics. Preserve existing semantic cache signature and permanent download URL. 35 mock tests and actual-chapter mocked-drop-ID replay pass; no paid API or on-device reproduction.
+
+## Update 1.3.0
+User explicitly requested entire-chapter editing with AI-managed line repair after web results were better. Supersedes paragraph ID/cache/retry design. Send normalized full source once, preserve raw source line context, return JSON text with arbitrary paragraph count, keep AI line layout, disable native splitting (max_length/max_line=0; dv6.q checked). New edited_chapters cache namespace, no automatic retries, 65536 output-token cap, 180s timeout. Keep API config/memory/style/range/target qaa and permanent ZIP path. Replaced obsolete paragraph algorithm tests with 21 whole-chapter tests plus actual APK core bridge smoke. Old per-paragraph cache not reused; re-edit fees documented. No paid API/device quality verification.

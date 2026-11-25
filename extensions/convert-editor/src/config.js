@@ -10,10 +10,9 @@ function execute() {
     }
     var config = {
         api_key:{title:'DeepSeek API key',subtitle:'Chỉ gọi api.deepseek.com. Không chia sẻ khóa API.',default:'',mode:'input',format:'text'},
-        paragraph_batch_size:{title:'Số đoạn mỗi lượt (chọn 1 nếu còn lỗi số đoạn)',default:'20',values:['1','5','10','20','40'],mode:'select'},
         use_memory:{title:'Dùng bộ nhớ cục bộ',subtitle:'Áp dụng tên nhân vật, địa điểm, thuật ngữ đã lưu của từng truyện. Chỉ gửi các mục liên quan trong đoạn.',default:'true',mode:'toggle'},
         auto_memory:{title:'Tự ghi nhớ trong lúc biên tập',subtitle:'Lấy tối đa 8 tên/thuật ngữ từ chính lượt biên tập, không gọi thêm API riêng. Không tự sửa mục đã lưu.',default:'true',mode:'toggle'},
-        system_prompt:{title:'Prompt hệ thống biên tập',subtitle:'Tùy chỉnh như DeepSeek Translate. Biến: {source_language}, {target_language}, {style_prompt}, {source_prompt}, {custom_instruction}, {memory_prompt}. Quy tắc ngắt dòng và JSON được thêm tự động.',default:ceDefaultSystemPrompt(),mode:'input',format:'text'},
+        system_prompt:{title:'Prompt hệ thống biên tập',subtitle:'Tùy chỉnh như DeepSeek Translate. Biến: {source_language}, {target_language}, {style_prompt}, {source_prompt}, {custom_instruction}, {memory_prompt}. Gửi nguyên chương; AI tự nối/tách đoạn theo ngữ cảnh. Quy ước JSON được thêm tự động.',default:ceDefaultSystemPrompt(),mode:'input',format:'text'},
         editing_prompts:{title:'Prompt phong cách biên tập',subtitle:'Dùng chung cho các truyện. Để trống bookId; key là ID phong cách (natural, wuxia, modern hoặc ID mới), value là prompt. Phong cách mới hiện trong bộ chọn.',mode:'database'},
         chapter_from:{title:'Từ mục chương A',subtitle:'Số thứ tự trong mục lục, bắt đầu từ 1; không phải số ghi trong tên chương.',default:'1',mode:'input',format:'number'},
         chapter_to:{title:'Đến mục chương B',subtitle:'Bao gồm cả A và B. Chỉ chạy khi bấm Bắt đầu trong chức năng biên tập khoảng chương.',default:'1',mode:'input',format:'number'}

@@ -18,7 +18,7 @@ for source in (root / 'src').glob('*.js'):
         imported = (root / 'src' / dependency).read_text(encoding='utf-8')
         assert not re.search(r'''load\(['"](.*?\.js)['"]\);?''', imported), 'vBook does not support nested load(): ' + dependency
 
-plugin = output / 'vbook-convert-editor-1.2.3.zip'
+plugin = output / 'vbook-convert-editor-1.3.0.zip'
 files = [root / 'plugin.json', root / 'README.md', *sorted((root / 'src').glob('*.js'))]
 with zipfile.ZipFile(plugin, 'w', zipfile.ZIP_DEFLATED) as archive:
     for path in files:
@@ -27,7 +27,7 @@ with zipfile.ZipFile(plugin) as archive:
     assert archive.testzip() is None
     assert all('src/' + name in archive.namelist() for name in manifest['script'].values())
 
-source_zip = output / 'vbook-convert-editor-1.2.3-source.zip'
+source_zip = output / 'vbook-convert-editor-1.3.0-source.zip'
 with zipfile.ZipFile(source_zip, 'w', zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(root.rglob('*')):
         if path.is_file() and '.git' not in path.parts:

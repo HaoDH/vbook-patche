@@ -2,9 +2,9 @@
   "metadata": {
     "name": "DeepSeek – Biên tập truyện convert",
     "author": "HaoDH",
-    "version": 7,
+    "version": 8,
     "source": "https://api.deepseek.com",
-    "description": "Biên tập QT/Hán Việt thành tiếng Việt tự nhiên khi đọc; xử lý riêng khoảng chương A–B và lưu kết quả theo truyện.",
+    "description": "Biên tập nguyên chương Việt convert bằng DeepSeek; AI tự sửa ngắt dòng theo ngữ cảnh; lưu toàn chương và bộ nhớ tên theo truyện.",
     "locale": "vi_VN",
     "regexp": "",
     "type": "translate",
@@ -21,8 +21,8 @@
   },
   "config": {
     "support_auto_detect": true,
-    "max_line": 100,
-    "max_length": 12000,
+    "max_line": 0,
+    "max_length": 0,
     "support_url": "https://platform.deepseek.com/api_keys"
   }
 }
