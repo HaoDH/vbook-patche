@@ -47,3 +47,6 @@ Confirmed APK i8f inlines loads from entry only; dgg returns raw imported text. 
 
 ## Update 1.2.2
 User requested repair of soft-wrapped sentence fragments, e.g. tu vi / từ nguyên anh trung kỳ. Existing ID contract forbade merging, so normalize conservative short/lowercase continuations before assigning IDs, preserve explicit boundaries, append mandatory line rule even with custom prompt, flatten intra-paragraph generated wraps. 30 mock tests pass. Preserve permanent catalog ZIP URL. Prompt identity changes, documented re-edit cost and no cross-call joining.
+
+## Update 1.2.3
+Repeated screenshot proves one-level half repair can still fail; raw provider response unavailable. Read user chapter URL: 153 normalized paragraphs. Cache only explicit unique valid partial IDs, request missing IDs, keep two-extra-call bound, reduce default group to20 and offer single-paragraph text-envelope compatibility. Counts/build-only diagnostics. Preserve existing semantic cache signature and permanent download URL. 35 mock tests and actual-chapter mocked-drop-ID replay pass; no paid API or on-device reproduction.

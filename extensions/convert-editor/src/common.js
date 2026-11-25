@@ -196,11 +196,38 @@ function ceFormatError(message) {
     var error = new Error(message); error.retryableFormat = true; return error;
 }
 
+function ceResponseParagraphs(data, count) {
+    if (count === 1 && data && data.paragraphs === undefined && typeof data.text === 'string' && data.text.trim())
+        return [data.text.trim().replace(/\s*[\r\n]+\s*/g, ' ')];
+    var rows = data && data.paragraphs;
+    if (!Array.isArray(rows)) throw ceFormatError('Sai cấu trúc: cần ' + count + ' đoạn, không nhận được mảng paragraphs.');
+    var edited = new Array(count), seen = [], indexed = rows.length && typeof rows[0] === 'object', invalid = 0;
+    for (var i = 0; i < rows.length; i++) {
+        var item = rows[i], id = indexed && item ? item.id : i, value = indexed && item ? item.text : item;
+        if (typeof id !== 'number' || id % 1 !== 0 || id < 0 || id >= count) { invalid++; continue; }
+        seen[id] = (seen[id] || 0) + 1;
+        if (typeof value !== 'string' || !value.trim()) { invalid++; continue; }
+        edited[id] = value.trim().replace(/\s*[\r\n]+\s*/g, ' ');
+    }
+    var valid = 0;
+    for (var j = 0; j < count; j++) {
+        if (seen[j] !== 1) edited[j] = undefined;
+        if (edited[j] !== undefined) valid++;
+    }
+    if (rows.length === count && valid === count && !invalid) return edited;
+    var error = ceFormatError('Sai số/ID đoạn: cần ' + count + ', nhận ' + rows.length + ', ID hợp lệ ' + (indexed ? valid : 0) + '.');
+    // Only explicit, unique IDs locate partial results safely. Never infer missing legacy positions.
+    if (indexed && valid > 0 && valid < count) error.partial = edited;
+    throw error;
+}
+
 function ceRequest(paragraphs, options) {
     var key = ceConfig('api_key', '').trim();
     if (!key) throw new Error('Chưa nhập API key DeepSeek trong cài đặt extension.');
     var response, inputText = paragraphs.join('\n');
     var prompt = options.prompt + ceMemoryContext(inputText, options);
+    prompt += '\nLượt này có ' + paragraphs.length + ' đoạn, id từ 0 đến ' + (paragraphs.length - 1) + '. Trả đủ mỗi id đúng một lần.';
+    if (paragraphs.length === 1) prompt += ' Với một đoạn có thể trả {"text":"nội dung biên tập"} thay cho paragraphs.';
     if (options.autoMemory) prompt += '\nThêm "terms":[["loại","tên nguyên dạng"],...] tối đa 8; loại là character (nhân vật), place (địa điểm) hoặc term (thuật ngữ/tổ chức). Chỉ lấy tên rõ ràng có nguyên dạng ở cả đầu vào và đầu ra; không đại từ/suy đoán. Không có: [].';
     try {
         response = fetch('https://api.deepseek.com/chat/completions', {
@@ -219,14 +246,7 @@ function ceRequest(paragraphs, options) {
     try { result = JSON.parse(response.text()); choice = result.choices[0]; } catch (e2) { throw new Error('DeepSeek trả về dữ liệu không hợp lệ.'); }
     if (!choice || choice.finish_reason !== 'stop') throw ceFormatError('Kết quả chưa hoàn chỉnh hoặc bị cắt; chưa lưu nhóm đoạn này.');
     try { data = JSON.parse(choice.message.content); } catch (e3) { throw ceFormatError('Kết quả biên tập không phải JSON hợp lệ; chưa lưu nhóm đoạn này.'); }
-    if (!data || !Array.isArray(data.paragraphs) || data.paragraphs.length !== paragraphs.length) throw ceFormatError('Kết quả thiếu/thừa đoạn; chưa lưu nhóm đoạn này.');
-    var edited = new Array(paragraphs.length), indexed = data.paragraphs.length && typeof data.paragraphs[0] === 'object';
-    for (var i = 0; i < data.paragraphs.length; i++) {
-        var item = data.paragraphs[i], id = indexed && item ? item.id : i, value = indexed && item ? item.text : item;
-        if (typeof id !== 'number' || id % 1 !== 0 || id < 0 || id >= paragraphs.length || edited[id] !== undefined || typeof value !== 'string' || !value.trim())
-            throw ceFormatError('Kết quả có đoạn trống hoặc ID sai/trùng; chưa lưu nhóm đoạn này.');
-        edited[id] = value.trim().replace(/\s*[\r\n]+\s*/g, ' ');
-    }
+    var edited = ceResponseParagraphs(data, paragraphs.length);
     ceRemember(data.terms, inputText, edited.join('\n'), options);
     return edited;
 }
@@ -243,17 +263,50 @@ function ceStore(paragraphs, edited, options) {
 function ceRequestSafe(paragraphs, options) {
     try { return ceRequest(paragraphs, options); }
     catch (error) {
-        if (!error.retryableFormat || paragraphs.length < 2) throw error;
-        console.log('DeepSeek trả sai cấu trúc đoạn; thử lại 2 nhóm nhỏ hơn (tối đa 2 lượt API bổ sung).');
-        var cut = Math.ceil(paragraphs.length / 2), left = paragraphs.slice(0, cut), right = paragraphs.slice(cut);
-        var a = ceRequest(left, options); ceStore(left, a, options);
-        var b = ceRequest(right, options); ceStore(right, b, options);
-        return a.concat(b);
+        if (!error.retryableFormat) throw error;
+        var edited = new Array(paragraphs.length), all = paragraphs.map(function(_,i){return i;}), last = error;
+        function accept(indices, values) {
+            if (!values) return;
+            for (var i = 0; i < indices.length; i++) if (typeof values[i] === 'string' && values[i].trim()) {
+                edited[indices[i]] = values[i];
+                ceStore([paragraphs[indices[i]]], [values[i]], options);
+            }
+        }
+        function missing(indices) { return indices.filter(function(i){return edited[i] === undefined;}); }
+        accept(all, error.partial);
+        var pending = missing(all), queue = [];
+        console.log(error.message + ' Đã lưu ' + (all.length - pending.length) + '/' + all.length + ' đoạn có ID chắc chắn.');
+        if (error.partial) queue.push(pending);
+        else if (pending.length > 1) {
+            var cut = Math.ceil(pending.length / 2); queue.push(pending.slice(0,cut), pending.slice(cut));
+        }
+        for (var attempt = 0; attempt < 2 && queue.length; attempt++) {
+            var indices = queue.shift();
+            console.log('Sửa nhóm lỗi: lượt bổ sung ' + (attempt + 1) + '/2, chỉ gửi ' + indices.length + ' đoạn chưa lưu.');
+            try { accept(indices, ceRequest(indices.map(function(i){return paragraphs[i];}), options)); }
+            catch (retry) {
+                if (!retry.retryableFormat) throw retry;
+                last = retry; accept(indices, retry.partial); console.log(retry.message);
+                var remaining = missing(indices);
+                if (retry.partial && remaining.length) queue.unshift(remaining);
+                else if (remaining.length > 1) {
+                    var middle = Math.ceil(remaining.length / 2);
+                    queue.unshift(remaining.slice(middle)); queue.unshift(remaining.slice(0,middle));
+                }
+            }
+        }
+        var unresolved = missing(all);
+        if (unresolved.length) throw ceFormatError(last.message + ' Còn ' + unresolved.length + '/' + all.length +
+            ' đoạn chưa lưu. Chọn “Số đoạn mỗi lượt” = 1 đoạn rồi chạy lại; phần đã lưu sẽ được dùng lại.');
+        return edited;
     }
 }
 
 function ceEdit(text, options) {
     var paragraphs = ceParagraphs(text);
+    var limit = Number(ceConfig('paragraph_batch_size', '20'));
+    if ([1,5,10,20,40].indexOf(limit) < 0) limit = 20;
+    console.log('Editor 1.2.3: nhận ' + paragraphs.length + ' đoạn, tối đa ' + limit + ' đoạn/lượt.');
     var output = [], pending = [], pendingIndices = [], size = 0;
     function flush() {
         if (!pending.length) return;
@@ -267,7 +320,7 @@ function ceEdit(text, options) {
     for (var i = 0; i < paragraphs.length; i++) {
         var cached = ceCached(paragraphs[i], options);
         if (cached !== null) { output[i] = cached; continue; }
-        if (size + paragraphs[i].length > 9000 || pending.length >= 40) flush();
+        if (size + paragraphs[i].length > 9000 || pending.length >= limit) flush();
         pending.push(paragraphs[i]); pendingIndices.push(i); size += paragraphs[i].length;
     }
     flush();

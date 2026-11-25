@@ -2,6 +2,21 @@
 
 Extension `translate` cho vBook. Đầu vào là truyện **đã convert sang tiếng Việt (QT/Hán Việt)**; đầu ra là bản biên tập tiếng Việt tự nhiên hơn. Đây không phải công cụ dịch lại từ nguyên văn tiếng Trung đã thất lạc.
 
+## Bản 1.2.3 — sửa lỗi nhóm thiếu/thừa đoạn vẫn còn
+
+Ảnh báo lỗi chương 241 cho thấy bản cũ dừng khi một nhóm chia đôi vẫn sai cấu trúc. Chương nguồn đã đọc có 153 đoạn sau chuẩn hóa, nhiều đoạn ngắn. Chưa có phản hồi API thực tế để xác định dạng sai mà DeepSeek đã trả cho người dùng.
+
+- Khi JSON có ID rõ ràng nhưng thiếu đoạn, giữ ngay các đoạn có ID duy nhất, hợp lệ; chỉ yêu cầu lại các ID còn thiếu. ID trùng, sai phạm vi, đoạn rỗng hoặc mảng chuỗi thiếu vị trí không được dùng để suy đoán ghép đoạn.
+- Tối đa 2 lượt API bổ sung mỗi nhóm; có thể chia nhỏ tiếp trong giới hạn này. Phần hợp lệ đã lưu vẫn dùng được nếu lượt sau gặp lỗi số dư/mạng. Không âm thầm bỏ đoạn chưa xử lý.
+- Thêm Số đoạn mỗi lượt: 1, 5, 10, 20, 40; mặc định 20 thay vì 40. Chọn 1 nếu nguồn vẫn hay lỗi số đoạn. Chế độ một đoạn nhận thêm dạng JSON {"text":"..."} để giảm phụ thuộc vào cấu trúc mảng.
+- Nhật ký ghi Editor 1.2.3, số đoạn đầu vào, số kết quả và ID hợp lệ; không ghi API key hoặc toàn văn chương. Mỗi yêu cầu nhắc rõ số đoạn và phạm vi ID cần trả.
+
+Cập nhật trong vBook từ nguồn HaoDH lên metadata version 7 (1.2.3), không gỡ extension. Đường dẫn cố định không đổi. Với chương 241: chạy lại khoảng 241–241 với mặc định 20 đoạn/lượt trước. Nếu vẫn lỗi, mở cài đặt extension từ truyện, chọn Số đoạn mỗi lượt = 1 rồi chạy lại; chỉ phần chưa lưu cần gọi API. Giữ đích Tiếng Việt – biên tập và tải lại chương để đọc.
+
+Prompt nền và khóa cache không đổi từ 1.2.2: các đoạn đã trả phí còn khớp tiếp tục dùng lại. Chọn nhóm nhỏ tăng số yêu cầu và phần hướng dẫn lặp lại nên có thể chậm/tốn token đầu vào hơn; phần chưa lưu và lượt bổ sung vẫn tính phí theo DeepSeek. Không gọi API riêng để kiểm tra hay học tên.
+
+Kiểm tra: 35 tests mô phỏng đạt. Thử thêm trên văn bản thực của chương 241 với phản hồi mô phỏng thiếu ID, đủ 153 đoạn sau khi sửa và lần đọc tiếp không phát sinh yêu cầu mới. Nội dung chương không đưa vào gói phát hành. Chưa chạy API trả phí hoặc xác nhận trên điện thoại; không cam kết đã tái hiện chính xác phản hồi lỗi của tài khoản người dùng.
+
 ## Bản 1.2.2 — sửa dòng vụn giữa câu
 
 Sửa ví dụ “tu vi” xuống dòng “từ nguyên anh trung kỳ” thành “tu vi từ nguyên anh trung kỳ”. Trước khi gửi AI, nối dòng vụn khi dòng trước ngắn (tối đa 100 ký tự), chưa có dấu kết câu, dòng tiếp bắt đầu bằng chữ thường. Giữ ranh giới dòng trống, lời thoại có dấu mở đầu, tiêu đề chương và danh sách đánh số/ký hiệu. Áp dụng cả văn bản thường và nội dung HTML đã tách thẻ.
@@ -53,7 +68,7 @@ Kiểm tra: 24 tests mô phỏng đều đạt. Chưa chạy API trả phí, đo
 
 ## Cài và đọc ngay trong chương
 
-1. Chép `vbook-convert-editor-1.2.2.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
+1. Chép `vbook-convert-editor-1.2.3.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
 2. Mở truyện convert, mở cài đặt dịch của **truyện đó**, chọn **DeepSeek – Biên tập truyện convert**.
 3. Chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**. Không dùng đích **Tiếng Việt** thông thường. Bản 1.1.1 khai báo nguồn `vi`, đích riêng `qaa` với tên tiếng Việt; prompt vẫn yêu cầu biên tập tiếng Việt. Mã đích riêng tránh điều kiện bỏ qua cùng ngôn ngữ của vBook; không giả đầu vào là tiếng Trung.
 4. Mở cài đặt extension từ truyện, nhập DeepSeek API key của bạn. Chọn model **DeepSeek Flash** hoặc **DeepSeek V4 Pro** và văn phong trong các bộ chọn của vBook. Flash là mặc định.
@@ -196,6 +211,8 @@ Mẫu DeepSeek chính thức: https://github.com/Darkrai9x/vbook-extensions/tree
 DeepSeek models và API: https://api-docs.deepseek.com/quick_start/pricing/
 
 Mã xử lý biên tập viết riêng cho extension này; không đóng gói lại mã/biểu tượng của extension mẫu. Không phải sản phẩm chính thức của vBook hoặc DeepSeek.
+
+
 
 
 

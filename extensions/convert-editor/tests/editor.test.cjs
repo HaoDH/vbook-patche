@@ -22,7 +22,8 @@ function host(settings={}) {
       const body=JSON.parse(options.body);state.calls.push({url,options,body});
       const input=JSON.parse(body.messages[1].content).paragraphs.map(p=>typeof p==='string'?p:p.text);
       const reply=state.respond?state.respond(input):state.reply===undefined?input.map(x=>'Đã sửa: '+x):state.reply;
-      return {ok:state.status===200,status:state.status,text:()=>state.status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify({paragraphs:reply,terms:state.terms})}}]})};
+      const payload=state.payload?state.payload(input):{paragraphs:reply,terms:state.terms};
+      return {ok:state.status===200,status:state.status,text:()=>state.status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify(payload)}}]})};
     }});
   // vBook 1.2.9 inlines only the entry script's imports; it has no runtime load().
   state.run=(name,...args)=>{
@@ -259,4 +260,47 @@ test('range action and live reader share the normalized sentence cache',()=>{
   assert.equal(h.run('batch.js').code,0);
   assert.equal(h.run('translate.js',h.chapters[0],'vi','qaa','chapterContent').data,'tu vi từ nguyên anh trung kỳ');
   assert.equal(h.calls.length,1);
+});
+
+test('missing indexed paragraphs are repaired alone and validated IDs are not paid for again',()=>{
+  const h=host();h.respond=input=>input.map((t,id)=>({id,text:'Sửa '+t})).filter((_,i)=>input.length===1||i!==1);
+  const result=h.run('translate.js','Đoạn A.\nĐoạn B.\nĐoạn C.','vi','qaa','chapterContent');
+  assert.equal(result.code,0);assert.equal(result.data,'Sửa Đoạn A.\nSửa Đoạn B.\nSửa Đoạn C.');
+  assert.equal(h.calls.length,2);
+  assert.deepEqual(JSON.parse(h.calls[1].body.messages[1].content).paragraphs.map(x=>x.text),['Đoạn B.']);
+});
+
+test('partial indexed repair survives billing failure and resumes only missing paragraphs',()=>{
+  const h=host();h.respond=input=>{
+    if(input.length===1)h.status=402;
+    return input.map((t,id)=>({id,text:'Sửa '+t})).filter((_,i)=>i!==1);
+  };
+  assert.equal(h.run('translate.js','A.\nB.\nC.','vi','qaa','chapterContent').code,1);
+  assert.equal([...h.rows.keys()].filter(k=>k.includes('|edited_paragraphs|')).length,2);
+  h.status=200;h.respond=input=>input.map((t,id)=>({id,text:'Sửa '+t}));
+  assert.equal(h.run('translate.js','A.\nB.\nC.','vi','qaa','chapterContent').data,'Sửa A.\nSửa B.\nSửa C.');
+  assert.deepEqual(JSON.parse(h.calls.at(-1).body.messages[1].content).paragraphs.map(x=>x.text),['B.']);
+});
+
+test('duplicate IDs are never cached while other unique IDs can be repaired safely',()=>{
+  const h=host();h.respond=input=>input.length===3?[{id:0,text:'Không tin 1'},{id:0,text:'Không tin 2'},{id:2,text:'Sửa C.'}]:input.map((t,id)=>({id,text:'Sửa '+t}));
+  const result=h.run('translate.js','A.\nB.\nC.','vi','qaa','chapterContent');
+  assert.equal(result.code,0);assert.equal(result.data,'Sửa A.\nSửa B.\nSửa C.');
+  assert.ok(![...h.rows.values()].some(v=>v.includes('Không tin')));
+});
+
+test('single paragraph compatibility accepts a text envelope and batch size one',()=>{
+  const h=host({paragraph_batch_size:'1'});h.payload=input=>({text:'Sửa '+input[0]});
+  const result=h.run('translate.js','A.\nB.\nC.','vi','qaa','chapterContent');
+  assert.equal(result.code,0);assert.equal(result.data,'Sửa A.\nSửa B.\nSửa C.');assert.equal(h.calls.length,3);
+  assert.ok(h.calls.every(c=>JSON.parse(c.body.messages[1].content).paragraphs.length===1));
+  assert.equal(h.run('config.js').data.paragraph_batch_size.mode,'select');
+});
+
+test('failed format retries stay bounded and expose counts, never the API key or raw prose',()=>{
+  const h=host();h.respond=()=>[];
+  const result=h.run('translate.js','A.\nB.\nC.\nD.','vi','qaa','chapterContent');
+  assert.equal(result.code,1);assert.ok(h.calls.length<=3);
+  assert.match(h.logs.join('\n'),/cần 4.*nhận 0/);
+  assert.match(result.data,/1 đoạn/);assert.ok(!result.data.includes('test-key'));
 });
