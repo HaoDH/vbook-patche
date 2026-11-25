@@ -219,3 +219,44 @@ test('opening repaired settings preserves the saved API key and paid editing cac
   assert.equal(h.run('translate.js','Lâm Phàm đến.','vi','qaa','chapterContent').code,0);
   assert.equal(h.calls.length,1);
 });
+
+test('broken short sentence lines become one paragraph before editing and reuse cache',()=>{
+  const h=host();
+  h.respond=input=>input.map((text,id)=>({id,text}));
+  const raw='tu vi\ntừ nguyên anh trung kỳ';
+  assert.equal(h.run('translate.js',raw,'vi','qaa','chapterContent').data,'tu vi từ nguyên anh trung kỳ');
+  const sent=JSON.parse(h.calls[0].body.messages[1].content).paragraphs;
+  assert.equal(sent.length,1);assert.equal(sent[0].text,'tu vi từ nguyên anh trung kỳ');
+  h.run('translate.js',raw,'vi','qaa','chapterContent');assert.equal(h.calls.length,1);
+  const html=host();html.respond=input=>input;
+  assert.equal(html.run('translate.js','<p>tu vi</p><p>từ nguyên anh trung kỳ</p>','vi','qaa','chapterContent').data,'tu vi từ nguyên anh trung kỳ');
+});
+
+test('line repair preserves blank boundaries, complete sentences, dialogue, headings and lists',()=>{
+  for (const raw of [
+    'tu vi\n\ntừ nguyên anh trung kỳ', 'Hắn gật đầu.\nrồi đi ra ngoài.',
+    'Hắn hỏi:\nngươi là ai?', '“tu vi\ntừ nguyên anh trung kỳ”',
+    '— tu vi\ntừ nguyên anh trung kỳ', 'Chương 242\nđột phá nguyên anh',
+    '1. tu vi\ntừ nguyên anh trung kỳ', 'tu vi\nTừ Nguyên Anh trung kỳ',
+    'Đây là một đoạn văn chưa có dấu chấm nhưng rất dài và đủ ngữ cảnh để giữ riêng thay vì tùy tiện nối với một đoạn kể khác\ntừ phía xa hắn đi tới'
+  ]) {
+    const h=host();h.respond=input=>input;
+    h.run('translate.js',raw,'vi','qaa','chapterContent');
+    assert.equal(JSON.parse(h.calls[0].body.messages[1].content).paragraphs.length,2,raw);
+  }
+});
+
+test('line rule also applies to saved custom prompts and output cannot introduce soft wraps',()=>{
+  const h=host({system_prompt:'Giữ tên và đủ nội dung.'});
+  h.respond=()=>[{id:0,text:'tu vi\r\ntừ nguyên anh trung kỳ'}];
+  assert.equal(h.run('translate.js','tu vi từ nguyên anh trung kỳ','vi','qaa','chapterContent').data,'tu vi từ nguyên anh trung kỳ');
+  assert.match(h.calls[0].body.messages[0].content,/không ngắt dòng giữa câu/);
+});
+
+test('range action and live reader share the normalized sentence cache',()=>{
+  const h=host({chapter_from:'1',chapter_to:'1'});
+  h.chapters[0]='tu vi\ntừ nguyên anh trung kỳ';h.respond=input=>input;
+  assert.equal(h.run('batch.js').code,0);
+  assert.equal(h.run('translate.js',h.chapters[0],'vi','qaa','chapterContent').data,'tu vi từ nguyên anh trung kỳ');
+  assert.equal(h.calls.length,1);
+});

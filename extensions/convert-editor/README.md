@@ -2,6 +2,18 @@
 
 Extension `translate` cho vBook. Đầu vào là truyện **đã convert sang tiếng Việt (QT/Hán Việt)**; đầu ra là bản biên tập tiếng Việt tự nhiên hơn. Đây không phải công cụ dịch lại từ nguyên văn tiếng Trung đã thất lạc.
 
+## Bản 1.2.2 — sửa dòng vụn giữa câu
+
+Sửa ví dụ “tu vi” xuống dòng “từ nguyên anh trung kỳ” thành “tu vi từ nguyên anh trung kỳ”. Trước khi gửi AI, nối dòng vụn khi dòng trước ngắn (tối đa 100 ký tự), chưa có dấu kết câu, dòng tiếp bắt đầu bằng chữ thường. Giữ ranh giới dòng trống, lời thoại có dấu mở đầu, tiêu đề chương và danh sách đánh số/ký hiệu. Áp dụng cả văn bản thường và nội dung HTML đã tách thẻ.
+
+Prompt luôn yêu cầu viết liền mạch, không ngắt giữa câu/tên/cụm từ; quy tắc áp dụng cả khi bạn đã lưu prompt riêng. AI vẫn phải trả đủ từng ID sau khi chuẩn hóa đầu vào. Xuống dòng do AI chèn bên trong một đoạn được đổi thành khoảng trắng; các đoạn riêng giữ riêng. Không ép đổi “kỳ” thành “kì”.
+
+Trong vBook: làm mới nguồn HaoDH, cập nhật extension lên metadata version 6 (1.2.2), rồi tải lại chương lỗi. Không gỡ extension. Đường dẫn ZIP trong nguồn giữ nguyên để cập nhật cùng định danh, giữ API key và bảng bộ nhớ.
+
+Quy tắc nối là thận trọng, không thể phân biệt hoàn hảo xuống dòng sai với mọi dụng ý văn chương. Chỉ nối được các dòng nằm trong cùng nội dung mà vBook gửi extension; không nối xuyên hai lượt gọi riêng. Prompt mới làm thay đổi khóa cache: chương cần biên tập lại có thể phát sinh phí API. Không gọi thêm API chỉ để nối dòng.
+
+Đã đạt 30 kiểm thử mô phỏng: ví dụ được báo, HTML, prompt riêng, không làm mất ranh giới rõ ràng, dùng chung cache giữa A–B và trang đọc; giữ kiểm thử cấu hình/API key và cơ chế tải tệp một tầng. Chưa xác nhận trên điện thoại hoặc gọi API thật.
+
 ## Bản 1.2.1 — khôi phục cấu hình và nguồn cập nhật cố định
 
 Sửa lỗi toàn bộ cài đặt trống, không hiện ô DeepSeek API key ở 1.2.0. Nguyên nhân: vBook 1.2.9 chỉ chèn trực tiếp các tệp load() trong script đầu vào, không tải đệ quy. Đã gộp phần bộ nhớ vào tệp dùng chung và sửa kiểm thử cho đúng cơ chế native. Không đổi prompt hoặc khóa cache từ 1.2.0.
@@ -41,7 +53,7 @@ Kiểm tra: 24 tests mô phỏng đều đạt. Chưa chạy API trả phí, đo
 
 ## Cài và đọc ngay trong chương
 
-1. Chép `vbook-convert-editor-1.2.1.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
+1. Chép `vbook-convert-editor-1.2.2.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
 2. Mở truyện convert, mở cài đặt dịch của **truyện đó**, chọn **DeepSeek – Biên tập truyện convert**.
 3. Chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**. Không dùng đích **Tiếng Việt** thông thường. Bản 1.1.1 khai báo nguồn `vi`, đích riêng `qaa` với tên tiếng Việt; prompt vẫn yêu cầu biên tập tiếng Việt. Mã đích riêng tránh điều kiện bỏ qua cùng ngôn ngữ của vBook; không giả đầu vào là tiếng Trung.
 4. Mở cài đặt extension từ truyện, nhập DeepSeek API key của bạn. Chọn model **DeepSeek Flash** hoặc **DeepSeek V4 Pro** và văn phong trong các bộ chọn của vBook. Flash là mặc định.
@@ -184,6 +196,7 @@ Mẫu DeepSeek chính thức: https://github.com/Darkrai9x/vbook-extensions/tree
 DeepSeek models và API: https://api-docs.deepseek.com/quick_start/pricing/
 
 Mã xử lý biên tập viết riêng cho extension này; không đóng gói lại mã/biểu tượng của extension mẫu. Không phải sản phẩm chính thức của vBook hoặc DeepSeek.
+
 
 
 

@@ -44,3 +44,6 @@ User authorized same-call local name learning, superseding earlier no-learning s
 
 ## Update 1.2.1
 Confirmed APK i8f inlines loads from entry only; dgg returns raw imported text. Recursive mock hid nested memory.js failure. Reproduced ReferenceError with native-shaped one-pass imports, merged memory into common, 26 tests pass. APK ct6 hashes catalog path for ID: publish fixed raw URL extensions/convert-editor.zip permanently. Migration from versioned/local ZIP IDs may require one-time reconfiguration; no destructive uninstall or automatic DB migration. Prompt/cache version unchanged from 1.2.0.
+
+## Update 1.2.2
+User requested repair of soft-wrapped sentence fragments, e.g. tu vi / từ nguyên anh trung kỳ. Existing ID contract forbade merging, so normalize conservative short/lowercase continuations before assigning IDs, preserve explicit boundaries, append mandatory line rule even with custom prompt, flatten intra-paragraph generated wraps. 30 mock tests pass. Preserve permanent catalog ZIP URL. Prompt identity changes, documented re-edit cost and no cross-call joining.
