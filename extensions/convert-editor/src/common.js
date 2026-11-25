@@ -218,8 +218,10 @@ function cePrompt(options) {
         'Trả JSON duy nhất {"text":"toàn bộ chương đã biên tập"}; text được xuống dòng tự do, không đánh ID, không HTML/Markdown/giải thích.';
 }
 
-function ceError(message, retryable) {
-    var e = new Error(message); e.retryable = retryable; return e;
+// retryable: eligible to fall back to DeepSeek. transient: worth retrying the SAME provider first
+// (server busy / network), as opposed to quota/auth/bad-output which another identical call won't fix.
+function ceError(message, retryable, transient) {
+    var e = new Error(message); e.retryable = retryable; e.transient = !!transient; return e;
 }
 
 // One OpenAI-style chat-completions call against a single provider. Retryable errors (quota/rate/auth/server/cut-off/bad
@@ -240,12 +242,16 @@ function ceProviderRequest(prompt, text, ctx) {
             headers:{'Content-Type':'application/json','Authorization':'Bearer ' + ctx.key},
             body:JSON.stringify(payload)
         });
-    } catch (e) { throw ceError('Không kết nối được ' + ctx.name + '. Kiểm tra mạng rồi thử lại.', true); }
+    } catch (e) { throw ceError('Không kết nối được ' + ctx.name + '. Kiểm tra mạng rồi thử lại.', true, true); }
     if (!response.ok) {
-        var retry = response.status === 429 || response.status === 401 || response.status === 402 || response.status === 403 || response.status >= 500;
+        // 5xx (e.g. Gemini free "high demand" 503) is a transient spike: retry the same provider before paying DeepSeek.
+        // 429/401/402/403 mean the free source is out of capacity or misconfigured, so go straight to fallback.
+        var transient = response.status >= 500;
+        var retry = transient || response.status === 429 || response.status === 401 || response.status === 402 || response.status === 403;
         var messages = {401:'API key ' + ctx.name + ' không hợp lệ.',402:'Tài khoản ' + ctx.name + ' không đủ số dư.',
-            403:ctx.name + ' từ chối yêu cầu.',429:ctx.name + ' đang giới hạn tốc độ hoặc đã hết hạn mức miễn phí.'};
-        throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry);
+            403:ctx.name + ' từ chối yêu cầu.',429:ctx.name + ' đang giới hạn tốc độ hoặc đã hết hạn mức miễn phí.',
+            503:ctx.name + ' đang quá tải (thử lại).'};
+        throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry, transient);
     }
     var result, choice, data;
     try { result = JSON.parse(response.text()); choice = result.choices[0]; }
@@ -265,24 +271,31 @@ function ceChapterRequest(text, options) {
     var prompt = options.prompt + ceMemoryContext(text, options);
     if (options.autoMemory) prompt += '\nThêm "terms":[["loại","tên nguyên dạng"],...] tối đa 8; loại character, place hoặc term. Chỉ tên rõ ràng có nguyên dạng ở cả đầu vào và đầu ra; không đại từ/suy đoán. Không có: [].';
     var primary = options.providerCtx;
-    try {
-        return ceProviderRequest(prompt, text, primary);
-    } catch (e) {
-        // Free providers run out of quota; fall back once to paid DeepSeek Flash. Never DeepSeek -> DeepSeek, so no double billing.
-        if (e.retryable && options.fallback && primary.provider !== 'deepseek' && ceConfig('api_key', '').trim()) {
-            console.log('Nguồn ' + primary.name + ' lỗi: ' + e.message + ' Tự chuyển sang DeepSeek Flash.');
-            return ceProviderRequest(prompt, text, ceProviderContext('deepseek-flash'));
+    // Free providers hiccup (503 high-demand) far more than they truly run out, so retry the chosen source a few times
+    // before ever paying DeepSeek. DeepSeek itself gets one attempt to keep its single-call, no-double-billing contract.
+    var attempts = primary.provider === 'deepseek' ? 1 : 3, lastErr;
+    for (var i = 0; i < attempts; i++) {
+        try { return ceProviderRequest(prompt, text, primary); }
+        catch (e) {
+            lastErr = e;
+            if (e.transient && i < attempts - 1) { console.log('Nguồn ' + primary.name + ' tạm bận, thử lại ' + (i + 1) + '/' + (attempts - 1) + '…'); continue; }
+            break;
         }
-        throw e;
     }
+    // Fall back once to paid DeepSeek Flash only when the free source is genuinely unavailable. Never DeepSeek -> DeepSeek.
+    if (lastErr.retryable && options.fallback && primary.provider !== 'deepseek' && ceConfig('api_key', '').trim()) {
+        console.log('Nguồn ' + primary.name + ' lỗi: ' + lastErr.message + ' Tự chuyển sang DeepSeek Flash (tính phí DeepSeek).');
+        return ceProviderRequest(prompt, text, ceProviderContext('deepseek-flash'));
+    }
+    throw lastErr;
 }
 
 function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.4.0: dùng lại toàn chương đã lưu.'); return cached; }
-    console.log('Editor 1.4.0: gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt; AI tự sửa ngắt dòng.');
+    if (cached !== null) { console.log('Editor 1.4.2: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Editor 1.4.2: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
