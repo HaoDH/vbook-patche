@@ -2,7 +2,7 @@
   "metadata": {
     "name": "DeepSeek – Biên tập truyện convert",
     "author": "HaoDH",
-    "version": 2,
+    "version": 3,
     "source": "https://api.deepseek.com",
     "description": "Biên tập QT/Hán Việt thành tiếng Việt tự nhiên khi đọc; xử lý riêng khoảng chương A–B và lưu kết quả theo truyện.",
     "locale": "vi_VN",

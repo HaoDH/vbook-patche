@@ -4,15 +4,30 @@ Extension `translate` cho vBook. Đầu vào là truyện **đã convert sang ti
 
 ## Cài và đọc ngay trong chương
 
-1. Chép `vbook-convert-editor-1.1.0.zip` vào điện thoại. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
+1. Chép `vbook-convert-editor-1.1.1.zip` vào điện thoại hoặc cập nhật từ nguồn GitHub đã thêm. Trong phần quản lý tiện ích mở rộng của vBook, dùng chức năng nhập/cài extension từ tệp ZIP. Giữ nguyên ZIP, không giải nén trước khi chọn. Tên/vị trí nút có thể khác theo bản vBook.
 2. Mở truyện convert, mở cài đặt dịch của **truyện đó**, chọn **DeepSeek – Biên tập truyện convert**.
-3. Chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt**. Nguồn riêng giúp phân biệt biên tập với dịch Việt → Việt; không chọn hai phía đều Tiếng Việt vì ứng dụng có thể bỏ qua dịch cùng ngôn ngữ.
+3. Chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**. Không dùng đích **Tiếng Việt** thông thường. Bản 1.1.1 khai báo nguồn `vi`, đích riêng `qaa` với tên tiếng Việt; prompt vẫn yêu cầu biên tập tiếng Việt. Mã đích riêng tránh điều kiện bỏ qua cùng ngôn ngữ của vBook; không giả đầu vào là tiếng Trung.
 4. Mở cài đặt extension từ truyện, nhập DeepSeek API key của bạn. Chọn model **DeepSeek Flash** hoặc **DeepSeek V4 Pro** và văn phong trong các bộ chọn của vBook. Flash là mặc định.
 5. Có thể nhập yêu cầu văn phong, tên nhân vật/cảnh giới/thuật ngữ riêng cho truyện. Sau đó quay lại chương và bật dịch bằng extension đã chọn.
 
 Extension chỉ xử lý nội dung chương. Mục lục, tên truyện, giới thiệu và kết quả tìm kiếm được giữ nguyên để tránh phát sinh các lần gọi API ngoài việc biên tập chương.
 
 Chương đang mở chỉ chờ nội dung của chính nó; extension không tự biên tập các chương tiếp theo. Chương dài có thể cần nhiều lượt API. Đây không phải kết quả hiển thị tức thì hoặc dịch dạng streaming.
+
+### Sửa lỗi báo thành công nhưng chưa thấy thay đổi — 1.1.1
+
+vBook 1.2.9 có bước so sánh **ngôn ngữ cơ sở** của sách và đích trước khi gọi JavaScript. Mã `vi-convert` trong 1.0.0/1.1.0 bị chuẩn hóa về `vi`; khi đích cũng là `vi`, ứng dụng không gọi extension để biên tập nội dung đang đọc. Action A–B vẫn có thể chạy vì không đi qua điều kiện hiển thị này.
+
+Sau khi cập nhật lên metadata version **3**:
+
+1. Mở cài đặt dịch **của truyện**, chọn lại extension này.
+2. Chọn đích **Tiếng Việt – biên tập**, không giữ đích Tiếng Việt cũ. Chọn nguồn Việt convert (QT/Hán Việt).
+3. Bật dịch **nội dung chương**, trở lại trang đọc và **tải lại chương**. Nếu ứng dụng có lựa chọn hiện bản gốc/bản dịch, chọn bản dịch.
+4. Có thể chạy action **Kiểm tra điều kiện ngôn ngữ** từ cài đặt extension của truyện. Action này không gọi DeepSeek, không mất token, chỉ hiển thị ngôn ngữ sách/nguồn/đích và hướng dẫn sửa.
+
+Thông báo A–B thành công nghĩa là kết quả đã lưu riêng trong extension, **không có nghĩa sách gốc hoặc trang đang mở đã được thay thế**. Bản 1.1.1 không đổi prompt/cache identity từ 1.1.0, nên có thể dùng lại kết quả A–B đã lưu nếu model/văn phong/yêu cầu và cách chia đoạn khớp. Không cần biên tập trả phí lại toàn bộ trước khi thử tải lại chương với đích mới.
+
+Giới hạn kiểm chứng: đã đối chiếu đường gọi và phép chuẩn hóa `Locale.getLanguage()` trong APK vBook 1.2.9 có sẵn tại project; chưa xác nhận trên thiết bị người dùng hoặc các bản vBook khác.
 
 ## Biên tập riêng từ chương A đến chương B
 

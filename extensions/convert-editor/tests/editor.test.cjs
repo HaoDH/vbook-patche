@@ -104,3 +104,21 @@ test('custom genre prompts appear in picker and invalidate cache when edited',()
   h.run('translate.js','Văn bản.','','vi','chapterContent');assert.equal(h.calls.length,2);
   h.settings.system_prompt='Chỉ sửa cú pháp {custom_instruction}';h.run('translate.js','Văn bản.','','vi','chapterContent');assert.equal(h.calls.length,3);
 });
+test('language declaration passes the host base-language gate for a Vietnamese convert book',()=>{
+  const h=host();const languages=h.run('language.js').data;
+  const target=languages.find(l=>l.type==='to');
+  const primary=id=>String(id).replace(/_/g,'-').split('-')[0].toLowerCase();
+  // vBook 1.2.9 i4j.g() compares Locale.getLanguage(), not the full extension ID.
+  assert.equal(primary('vi-convert'),'vi');
+  assert.notEqual(primary(target.id),'vi','target must differ at the base-language level or the host never calls translate.js');
+  assert.ok(languages.some(l=>l.type==='from' && primary(l.id)==='vi'));
+  assert.match(target.name,/Việt/);
+  const result=h.run('translate.js','Hắn đối nàng nói.','vi',target.id,'chapterContent');
+  assert.equal(result.code,0);assert.equal(h.calls.length,1);
+  assert.match(h.calls[0].body.messages[0].content,/tiếng Việt tự nhiên/);
+});
+test('language diagnostic explains cached batch results versus live display without calling API',()=>{
+  const h=host({translate_from_language:'vi',translate_to_language:'vi'});
+  let r=h.run('check-language.js');assert.equal(r.code,1);assert.match(r.data,/Tiếng Việt – biên tập/);
+  h.settings.translate_to_language='qaa';r=h.run('check-language.js');assert.equal(r.code,0);assert.match(r.data,/tải lại chương/);assert.equal(h.calls.length,0);
+});
