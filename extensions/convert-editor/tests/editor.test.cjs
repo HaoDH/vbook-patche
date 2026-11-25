@@ -250,3 +250,25 @@ test('free and DeepSeek results cache separately so switching provider does not 
   h.settings.translate_model='deepseek-flash';h.run('translate.js','Cùng một chương.','vi','qaa','chapterContent');
   assert.equal(h.calls.length,2);assert.match(h.calls[1].url,/api\.deepseek\.com/);
 });
+
+test('a transient 503 retries the SAME free provider before touching DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.statusFor=(url,n)=>n===1?503:200;   // busy once, then OK
+  assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,2);assert.ok(h.calls.every(c=>/googleapis/.test(c.url)));
+});
+
+test('a persistent 503 falls back to DeepSeek only after retrying the free provider',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.statusFor=url=>url.includes('deepseek')?200:503;
+  assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,4);   // 3 Gemini attempts + 1 DeepSeek
+  assert.ok(h.calls.slice(0,3).every(c=>/googleapis/.test(c.url)));assert.match(h.calls[3].url,/api\.deepseek\.com/);
+});
+
+test('a quota 429 does not waste free-provider retries, falls straight to DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.statusFor=url=>url.includes('deepseek')?200:429;
+  assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,2);assert.match(h.calls[0].url,/googleapis/);assert.match(h.calls[1].url,/api\.deepseek\.com/);
+});

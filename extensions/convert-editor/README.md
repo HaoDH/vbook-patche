@@ -1,18 +1,18 @@
-# DeepSeek – Biên tập truyện convert 1.4.1
+# DeepSeek – Biên tập truyện convert 1.4.2
 
 Biên tập truyện **đã convert sang tiếng Việt (QT/Hán Việt)** thành tiếng Việt tự nhiên. Bản 1.3.0 gửi **nguyên chương trong một yêu cầu** để AI có đủ ngữ cảnh và tự sửa xuống dòng, như khi dán toàn văn lên web. Không chia nhóm đoạn, không gắn ID, không buộc số đoạn kết quả bằng bản gốc.
 
 ## Cập nhật trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **10**, tương ứng **1.4.1**. Không gỡ extension để cập nhật.
+2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **11**, tương ứng **1.4.2**. Không gỡ extension để cập nhật.
 3. Mở cài đặt extension, giữ/nhập DeepSeek API key. Trong cài đặt dịch của truyện chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**.
-4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.1: gửi nguyên chương … ký tự trong 1 lượt** hoặc dùng lại toàn chương đã lưu.
+4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.2: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
 
 Đường dẫn ZIP trong nguồn giữ cố định để các lần cập nhật dùng cùng định danh:
 https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
-Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.1.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
+Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.2.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
 
 ## Cách biên tập nguyên chương
 
@@ -35,9 +35,9 @@ AI có thể sửa sai hoặc bỏ ý dù phản hồi kết thúc bình thườ
 
 Nếu dừng ở giữa khoảng, chương đã lưu vẫn giữ và được dùng lại khi chạy tiếp. Chương đang lỗi không có kết quả hoàn chỉnh để lưu. Không có bộ lập lịch nền hoặc tự biên tập các chương tiếp theo khi chỉ đọc một chương.
 
-## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.1)
+## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.2)
 
-Bản 1.4.1 thêm lựa chọn nguồn AI ngoài DeepSeek, chọn ngay trong **bộ chọn model** của truyện. Tất cả đều dùng chuẩn OpenAI chat-completions nên chỉ khác endpoint, API key và ID model.
+Bản 1.4.2 thêm lựa chọn nguồn AI ngoài DeepSeek, chọn ngay trong **bộ chọn model** của truyện. Tất cả đều dùng chuẩn OpenAI chat-completions nên chỉ khác endpoint, API key và ID model.
 
 | Model trong bộ chọn | Nguồn | Chi phí | Hạn mức tham khảo | Ghi chú |
 |---|---|---|---|---|
@@ -53,9 +53,13 @@ Các con số hạn mức lấy từ trang tổng hợp bên thứ ba (tháng 9�
 
 **Cấu hình:** mở cài đặt extension, nhập API key cho nguồn muốn dùng (ô DeepSeek, Gemini, OpenRouter, Groq hoặc Tùy chỉnh), rồi trong cài đặt dịch của truyện chọn model tương ứng.
 
-**Tự chuyển về DeepSeek:** bật sẵn ở ô *“Tự chuyển sang DeepSeek khi nguồn free lỗi”*. Khi nguồn miễn phí hết hạn mức (HTTP 429), lỗi khóa hoặc bị cắt, extension tự dùng **DeepSeek Flash** cho đúng chương đó nếu đã nhập DeepSeek API key (lượt đó tính phí DeepSeek). Không bao giờ gọi lặp DeepSeek→DeepSeek nên không tính phí hai lần. Tắt ô này nếu chỉ muốn dùng nguồn miễn phí và chấp nhận báo lỗi khi hết hạn mức.
+**Thử lại trước khi chuyển nguồn (1.4.2):** nguồn miễn phí hay báo tạm quá tải (ví dụ Gemini trả HTTP 503 “high demand”). Extension thử lại chính nguồn đó tối đa 3 lần trước khi nghĩ tới DeepSeek, nên lỗi 503 chốc lát không còn làm nó âm thầm nhảy sang DeepSeek.
+
+**Tự chuyển về DeepSeek:** bật sẵn ở ô *“Tự chuyển sang DeepSeek khi nguồn free lỗi”*. Chỉ khi nguồn miễn phí thật sự hết hạn mức (HTTP 429), sai/thiếu khóa, hoặc vẫn quá tải sau khi thử lại, extension mới dùng **DeepSeek Flash** cho đúng chương đó nếu đã nhập DeepSeek API key (lượt đó tính phí DeepSeek). Không bao giờ gọi lặp DeepSeek→DeepSeek nên không tính phí hai lần. Tắt ô này nếu chỉ muốn dùng nguồn miễn phí và chấp nhận báo lỗi khi hết hạn mức.
 
 **Cache theo nguồn:** chương biên tập bằng nguồn/model nào thì lưu riêng theo nguồn đó. Đổi sang model khác sẽ biên tập lại (có thể tốn hạn mức/phí); đổi về đúng model cũ thì dùng lại bản đã lưu.
+
+**Vì sao vẫn thấy gọi DeepSeek khi đã chọn Gemini?** Mở **Nhật ký** của chương: mỗi lần biên tập có dòng `Editor 1.4.2: nguồn <tên nguồn> [<model>]…`. Nếu thấy `Nguồn Gemini lỗi: … Tự chuyển sang DeepSeek` thì nghĩa là Gemini lỗi (thiếu key trong ô **Gemini API key**, hết hạn mức, hoặc quá tải). Kiểm tra: đã dán Gemini key vào đúng ô Gemini chưa, và trong cài đặt dịch của truyện đã chọn đúng model **Gemini Flash-Lite** chưa (không phải chọn ở extension khác).
 
 ## Prompt và bộ nhớ tên
 
