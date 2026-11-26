@@ -25,7 +25,8 @@ function host(settings={}) {
       const payload=state.payload?state.payload(input):{text:reply,terms:state.terms};
       const content=state.rawContent!==undefined?state.rawContent:(state.bad?'invalid':JSON.stringify(payload));
       const status=state.statusFor?state.statusFor(url,state.calls.length):state.status;
-      return {ok:status===200,status:status,text:()=>status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:content}}]})};
+      const finish=state.finishFor?state.finishFor(input,state.calls.length,url):state.finish;
+      return {ok:status===200,status:status,text:()=>status!==200?'{}':JSON.stringify({choices:[{finish_reason:finish,message:{content:content}}]})};
     }});
   // vBook 1.2.9 inlines only the entry script's imports; it has no runtime load().
   state.run=(name,...args)=>{
@@ -296,4 +297,81 @@ test('custom JSON mode on still requires a valid JSON envelope',()=>{
   h.rawContent='văn bản thuần, không JSON';
   assert.equal(h.run('translate.js','Nội dung gốc.','vi','qaa','chapterContent').code,1);
   assert.deepEqual(h.calls[0].body.response_format,{type:'json_object'});
+});
+
+test('genre style presets are offered in the style picker',()=>{
+  const ids=host().run('style.js').data.map(s=>s.id);
+  for(const id of ['natural','wuxia','modern','ngontinh','cungdau','huyenhuyen','khoahuyen','trinhtham'])
+    assert.ok(ids.includes(id),id);
+});
+
+test('shared glossary applies to every book while per-book glossary stays story-specific',()=>{
+  const h=host({shared_glossary:'Giữ ta/ngươi',['glossary_book-1']:'Giữ Trúc Cơ'});
+  h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
+  const prompt=h.calls[0].body.messages[0].content;
+  assert.match(prompt,/DÙNG CHUNG/);assert.match(prompt,/Giữ ta\/ngươi/);
+  assert.match(prompt,/RIÊNG CHO TRUYỆN/);assert.match(prompt,/Giữ Trúc Cơ/);
+  h.book='book-2';h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
+  const prompt2=h.calls[1].body.messages[0].content;
+  assert.match(prompt2,/Giữ ta\/ngươi/);assert.ok(!prompt2.includes('Giữ Trúc Cơ'));
+});
+
+test('a chapter that overruns the output budget is split in half on the same source, not sent to DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});
+  const text='Đoạn một dài hơn.\n\nĐoạn hai dài hơn.';
+  h.finishFor=input=>input.length>text.length*0.7?'length':'stop';  // full chapter truncates; a half completes
+  h.respond=input=>input;
+  const result=h.run('translate.js',text,'vi','qaa','chapterContent');
+  assert.equal(result.code,0);assert.equal(result.data,text);
+  assert.equal(h.calls.length,3);   // 1 full (cut off) + 2 halves
+  assert.ok(h.calls.every(c=>/googleapis/.test(c.url)));
+});
+
+test('auto-split off lets a truncated chapter fall back to DeepSeek instead of splitting',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key',auto_split:'false'});h.respond=input=>input;
+  h.finishFor=(input,n)=>n===1?'length':'stop';
+  const result=h.run('translate.js','Đoạn một.\n\nĐoạn hai.','vi','qaa','chapterContent');
+  assert.equal(result.code,0);assert.equal(h.calls.length,2);
+  assert.match(h.calls[0].url,/googleapis/);assert.match(h.calls[1].url,/api\.deepseek\.com/);
+});
+
+test('a truncated chapter with no interior break cannot be split and falls back',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.finishFor=(input,n)=>n===1?'length':'stop';
+  const result=h.run('translate.js','Một dòng không thể chia.','vi','qaa','chapterContent');
+  assert.equal(result.code,0);assert.equal(h.calls.length,2);
+  assert.match(h.calls[1].url,/api\.deepseek\.com/);
+});
+
+test('memory export shares learned names and import adds them to another story without overwriting',()=>{
+  const h=host();
+  h.rows.set('book-1|ce_characters|Lâm Phàm','Lâm Phàm');
+  h.rows.set('book-1|ce_places|Thanh Vân Sơn','Thanh Vân Sơn');
+  assert.equal(h.run('export-memory.js').code,0);
+  assert.equal(h.rows.get('|ce_shared_memory|character|Lâm Phàm'),'Lâm Phàm');
+  assert.equal(h.rows.get('|ce_shared_memory|place|Thanh Vân Sơn'),'Thanh Vân Sơn');
+  h.book='book-2';h.rows.set('book-2|ce_characters|Lâm Phàm','Tên đã có');
+  assert.equal(h.run('import-memory.js').code,0);
+  assert.equal(h.rows.get('book-2|ce_characters|Lâm Phàm'),'Tên đã có');       // existing not overwritten
+  assert.equal(h.rows.get('book-2|ce_places|Thanh Vân Sơn'),'Thanh Vân Sơn');  // new one added
+});
+
+test('export with no learned memory and import from an empty clipboard both report cleanly',()=>{
+  const empty=host();assert.equal(empty.run('export-memory.js').code,1);
+  const noClip=host();assert.equal(noClip.run('import-memory.js').code,1);
+  const noBook=host();noBook.book='';assert.equal(noBook.run('export-memory.js').code,1);assert.equal(noBook.run('import-memory.js').code,1);
+});
+
+test('shared-memory clipboard and genre/split settings appear in config',()=>{
+  const cfg=host().run('config.js');
+  assert.equal(cfg.data.shared_glossary.mode,'input');
+  assert.equal(cfg.data.auto_split.mode,'toggle');
+  assert.equal(cfg.data.ce_shared_memory.mode,'database');
+});
+
+test('action offers memory export/import without spending API calls',()=>{
+  const h=host({chapter_from:'2',chapter_to:'3'});const result=h.run('action.js');
+  assert.ok(result.data.export_memory);assert.ok(result.data.import_memory);
+  assert.equal(result.data.export_memory.script,'export-memory.js');
+  assert.equal(h.calls.length,0);
 });
