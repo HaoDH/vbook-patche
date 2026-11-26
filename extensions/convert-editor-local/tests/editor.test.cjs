@@ -27,7 +27,8 @@ function host(settings={}) {
       const content=state.rawContent!==undefined?state.rawContent:(state.bad?'invalid':JSON.stringify(payload));
       const status=state.statusFor?state.statusFor(url,state.calls.length):state.status;
       const finish=state.finishFor?state.finishFor(input,state.calls.length,url):state.finish;
-      return {ok:status===200,status:status,text:()=>status!==200?'{}':JSON.stringify({choices:[{finish_reason:finish,message:{content:content}}]})};
+      const fullBody=state.fullBody!==undefined?state.fullBody:(status!==200?'{}':JSON.stringify({choices:[{finish_reason:finish,message:{content:content}}]}));
+      return {ok:status===200,status:status,text:()=>fullBody};
     }});
   state.run=(name,...args)=>{
     const entry=fs.readFileSync(path.join(root,name),'utf8');
@@ -63,6 +64,33 @@ test('no cloud fallback: a local server error fails the edit without a second ca
   assert.equal(h.calls.length,3);  // 3 retries on the same local server, then give up
   assert.ok(h.calls.every(c=>/192\.168\.1\.10/.test(c.url)));
   assert.equal(h.rows.size,0);
+});
+
+test('a bare IP:port endpoint gets /v1 added automatically',()=>{
+  const h=host({local_base_url:'http://192.168.1.10:1234'});h.respond=input=>input;
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls[0].url,'http://192.168.1.10:1234/v1/chat/completions');
+});
+
+test('an explicit /v1 endpoint is kept, not doubled',()=>{
+  const h=host({local_base_url:'http://192.168.1.10:1234/v1'});h.respond=input=>input;
+  h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
+  assert.equal(h.calls[0].url,'http://192.168.1.10:1234/v1/chat/completions');
+});
+
+test('a 200 error body (wrong endpoint) surfaces the server message, no save',()=>{
+  const h=host();h.fullBody=JSON.stringify({error:'Unexpected endpoint or method.'});
+  const r=h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
+  assert.equal(r.code,1);
+  assert.match(String(r.data),/Unexpected endpoint/);
+  assert.equal(h.rows.size,0);
+});
+
+test('a 200 body with no choices surfaces the raw response',()=>{
+  const h=host();h.fullBody='<html>not an API</html>';
+  const r=h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
+  assert.equal(r.code,1);
+  assert.match(String(r.data),/\/v1/);  // hint to check the /v1 path
 });
 
 test('missing endpoint fails before any network call',()=>{
