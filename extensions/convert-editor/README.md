@@ -1,18 +1,18 @@
-# DeepSeek – Biên tập truyện convert 1.4.5
+# DeepSeek – Biên tập truyện convert 1.4.6
 
 Biên tập truyện **đã convert sang tiếng Việt (QT/Hán Việt)** thành tiếng Việt tự nhiên. Bản 1.3.0 gửi **nguyên chương trong một yêu cầu** để AI có đủ ngữ cảnh và tự sửa xuống dòng, như khi dán toàn văn lên web. Không chia nhóm đoạn, không gắn ID, không buộc số đoạn kết quả bằng bản gốc.
 
 ## Cập nhật trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **14**, tương ứng **1.4.5**. Không gỡ extension để cập nhật.
+2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **15**, tương ứng **1.4.6**. Không gỡ extension để cập nhật.
 3. Mở cài đặt extension, giữ/nhập DeepSeek API key. Trong cài đặt dịch của truyện chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**.
-4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.5: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
+4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.6: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
 
 Đường dẫn ZIP trong nguồn giữ cố định để các lần cập nhật dùng cùng định danh:
 https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
-Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.5.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
+Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.6.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
 
 ## Cách biên tập nguyên chương
 
@@ -34,6 +34,8 @@ AI có thể sửa sai hoặc bỏ ý dù phản hồi kết thúc bình thườ
 5. Mỗi chương được gửi riêng nguyên chương. Sau khi thành công, mở chương bằng cùng extension/model/văn phong để đọc bản đã lưu.
 
 Nếu dừng ở giữa khoảng, chương đã lưu vẫn giữ và được dùng lại khi chạy tiếp. Chương đang lỗi không có kết quả hoàn chỉnh để lưu. Không có bộ lập lịch nền hoặc tự biên tập các chương tiếp theo khi chỉ đọc một chương.
+
+**Model dùng cho A–B (1.4.6):** vBook chỉ truyền model bạn chọn vào lúc đọc chương, không truyền cho chức năng A–B, nên trước đây A–B mặc định về DeepSeek. Từ 1.4.6, A–B **tự theo model bạn dùng gần nhất ở trình đọc** (mở một chương bằng model mong muốn một lần là A–B nhớ theo). Muốn ép riêng một model cho A–B mà không cần mở trình đọc, điền ID vào ô **Model cho biên tập khoảng A–B** (vd `lan-local`). Mở Nhật ký để xác nhận: dòng `Editor 1.4.6: nguồn …` cho biết A–B đang dùng nguồn nào.
 
 ## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.3)
 
@@ -65,7 +67,7 @@ Các con số hạn mức lấy từ trang tổng hợp bên thứ ba (tháng 9�
 
 **Cache theo nguồn:** chương biên tập bằng nguồn/model nào thì lưu riêng theo nguồn đó. Đổi sang model khác sẽ biên tập lại (có thể tốn hạn mức/phí); đổi về đúng model cũ thì dùng lại bản đã lưu.
 
-**Vì sao vẫn thấy gọi DeepSeek khi đã chọn Gemini?** Mở **Nhật ký** của chương: mỗi lần biên tập có dòng `Editor 1.4.5: nguồn <tên nguồn> [<model>]…`. Nếu thấy `Nguồn Gemini lỗi: … Tự chuyển sang DeepSeek` thì nghĩa là Gemini lỗi (thiếu key trong ô **Gemini API key**, hết hạn mức, hoặc quá tải). Kiểm tra: đã dán Gemini key vào đúng ô Gemini chưa, và trong cài đặt dịch của truyện đã chọn đúng model **Gemini Flash-Lite** chưa (không phải chọn ở extension khác).
+**Vì sao vẫn thấy gọi DeepSeek khi đã chọn Gemini?** Mở **Nhật ký** của chương: mỗi lần biên tập có dòng `Editor 1.4.6: nguồn <tên nguồn> [<model>]…`. Nếu thấy `Nguồn Gemini lỗi: … Tự chuyển sang DeepSeek` thì nghĩa là Gemini lỗi (thiếu key trong ô **Gemini API key**, hết hạn mức, hoặc quá tải). Kiểm tra: đã dán Gemini key vào đúng ô Gemini chưa, và trong cài đặt dịch của truyện đã chọn đúng model **Gemini Flash-Lite** chưa (không phải chọn ở extension khác).
 
 ## Prompt và bộ nhớ tên
 
@@ -123,7 +125,7 @@ Không cần thư viện npm:
 node --test tests/editor.test.cjs
 ```
 
-46 kiểm thử cho luồng nguyên chương, bố cục đầu ra tự do, chương 153 dòng dài hơn 12.000 ký tự vẫn một lượt, cache/model/prompt, bộ nhớ tên, nhiều nguồn AI và tự chuyển nguồn, nguồn PC local (LAN) và thời gian chờ tùy chỉnh, phong cách theo thể loại, glossary dùng chung, tự chia nhỏ khi chương bị cắt, xuất/nhập bộ nhớ, cấu hình một tầng, ngôn ngữ và A–B. Kiểm tra thêm với `core.js` lấy từ APK vBook 1.2.9 bằng cầu nối mô phỏng: API key hiện được, gửi toàn chương và giữ xuống dòng trong kết quả. Chưa gọi API trả phí hoặc xác nhận trực tiếp trên điện thoại; chưa đánh giá chất lượng biên tập bằng phản hồi AI thật.
+49 kiểm thử cho luồng nguyên chương, bố cục đầu ra tự do, chương 153 dòng dài hơn 12.000 ký tự vẫn một lượt, cache/model/prompt, bộ nhớ tên, nhiều nguồn AI và tự chuyển nguồn, nguồn PC local (LAN) và thời gian chờ tùy chỉnh, phong cách theo thể loại, glossary dùng chung, tự chia nhỏ khi chương bị cắt, xuất/nhập bộ nhớ, cấu hình một tầng, ngôn ngữ và A–B. Kiểm tra thêm với `core.js` lấy từ APK vBook 1.2.9 bằng cầu nối mô phỏng: API key hiện được, gửi toàn chương và giữ xuống dòng trong kết quả. Chưa gọi API trả phí hoặc xác nhận trực tiếp trên điện thoại; chưa đánh giá chất lượng biên tập bằng phản hồi AI thật.
 
 Tài liệu vBook: https://github.com/Darkrai9x/vbook-extensions/blob/master/extension-api.md
 DeepSeek Chat Completions: https://api-docs.deepseek.com/api/create-chat-completion/
