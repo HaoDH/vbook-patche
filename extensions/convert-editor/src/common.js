@@ -211,10 +211,34 @@ function ceStylePrompt(style) {
     return stored !== null && stored !== undefined && String(stored).trim() ? String(stored).trim() : (CE_STYLES[style] || CE_STYLES.natural);
 }
 
+// Strict lookup (ceModelInfo falls back to the first model); null when the id is not a real model.
+function ceModelById(id) {
+    for (var i = 0; i < CE_MODELS.length; i++) if (CE_MODELS[i].id === id) return CE_MODELS[i];
+    return null;
+}
+
+// Remember the model the reader actually used so the A–B batch action (which gets no model argument) can follow it.
+function ceRememberModel(id) {
+    try { localDatabase.upsert('', 'ce_runtime', 'active_model', id); } catch (e) {}
+}
+
+// Model for flows without an explicit pick (the A–B batch action): an explicit override, else the reader's last-used
+// model, else vBook's stored selection, else DeepSeek Flash. vBook passes the reader's model only to translate(), not
+// to the action script, so A–B must not silently fall back to DeepSeek when the user picked another source.
+function ceDefaultModel() {
+    var override = ceConfig('batch_model', '').trim();
+    if (override && ceModelById(override)) return override;
+    var active;
+    try { active = localDatabase.get('', 'ce_runtime', 'active_model'); } catch (e) { active = null; }
+    if (active && ceModelById(String(active))) return String(active);
+    return ceConfig('translate_model', 'deepseek-flash');
+}
+
 function ceSettings(model, style) {
     var book = ceBook();
     var id = book && book.id ? String(book.id) : '';
-    model = ceModelInfo(model || ceConfig('translate_model', 'deepseek-flash')).id;
+    if (model && ceModelById(model)) ceRememberModel(ceModelInfo(model).id);
+    model = ceModelInfo(model || ceDefaultModel()).id;
     style = style || ceConfig('translate_style', 'natural');
     if (!Object.prototype.hasOwnProperty.call(CE_STYLES, style) && !localDatabase.get('', CE_PROMPT_TABLE, style)) style = 'natural';
     var instructions = ceConfig(id ? 'instructions_' + id : 'instructions', ceConfig('instructions', ''));
@@ -429,8 +453,8 @@ function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.4.5: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
-    console.log('Editor 1.4.5: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+    if (cached !== null) { console.log('Editor 1.4.6: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Editor 1.4.6: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),

@@ -408,3 +408,24 @@ test('LAN preset, timeout field appear in config and the model picker',()=>{
   assert.equal(cfg.data.request_timeout.format,'number');
   assert.ok(host().run('model.js').data.map(m=>m.id).includes('lan-local'));
 });
+
+test('A–B batch follows the reader\'s last-used model instead of defaulting to DeepSeek',()=>{
+  const h=host({chapter_from:'1',chapter_to:'1',lan_base_url:'http://192.168.1.10:8080',lan_model:'q'});
+  h.rawContent='Đã biên tập.';
+  h.run('translate.js','Mở một chương trên trình đọc.','vi','qaa','chapterContent','lan-local');  // reader on LAN records it
+  assert.equal(h.run('batch.js').code,0);
+  assert.match(h.calls[h.calls.length-1].url,/192\.168\.1\.10:8080/);  // A–B used LAN, not DeepSeek
+});
+
+test('A–B batch override forces a model without opening the reader',()=>{
+  const h=host({chapter_from:'1',chapter_to:'1',batch_model:'lan-local',lan_base_url:'http://127.0.0.1:8080',lan_model:'q'});
+  h.rawContent='Đã biên tập.';
+  assert.equal(h.run('batch.js').code,0);
+  assert.match(h.calls[0].url,/127\.0\.0\.1:8080/);
+});
+
+test('A–B batch still defaults to DeepSeek when nothing else is selected',()=>{
+  const h=host({chapter_from:'1',chapter_to:'1'});h.respond=input=>input;
+  assert.equal(h.run('batch.js').code,0);
+  assert.match(h.calls[0].url,/api\.deepseek\.com/);
+});
