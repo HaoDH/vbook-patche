@@ -237,6 +237,31 @@ test('fallback is skipped when turned off or when no DeepSeek key is set',()=>{
   assert.equal(noKey.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);assert.equal(noKey.calls.length,1);
 });
 
+test('a wrong/missing free-provider key (401/403) surfaces instead of silently billing DeepSeek',()=>{
+  for(const status of [401,403]) {
+    const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'bad-key'});
+    h.statusFor=url=>url.includes('deepseek')?200:status;
+    const result=h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent');
+    assert.equal(result.code,1,status);              // surfaced as an error
+    assert.equal(h.calls.length,1,status);           // only the free provider, no DeepSeek call
+    assert.match(h.calls[0].url,/googleapis/);
+    assert.ok(h.calls.every(c=>!/api\.deepseek\.com/.test(c.url)),status);
+    assert.equal(h.rows.size,0,status);
+  }
+});
+
+test('the default/priority model is a settable config field',()=>{
+  const cfg=host().run('config.js').data;
+  assert.equal(cfg.translate_model.mode,'input');
+  assert.match(cfg.translate_model.subtitle,/gemini-flash-lite/);
+});
+
+test('with no model set, the reader uses the configured default instead of hardcoded DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.run('translate.js','Nội dung.','vi','qaa','chapterContent');  // vBook passes no model arg
+  assert.match(h.calls[0].url,/generativelanguage\.googleapis\.com/);
+});
+
 test('custom provider normalizes the base URL and requires an explicit model id',()=>{
   const h=host({translate_model:'custom',custom_api_key:'c-key',custom_base_url:'https://host/v1',custom_model:'glm-4.6-flash',api_key:''});
   h.respond=input=>input;

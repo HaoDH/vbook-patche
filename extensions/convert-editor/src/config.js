@@ -9,8 +9,9 @@ function execute() {
             localDatabase.upsert('', CE_PROMPT_TABLE, style, CE_STYLES[style]);
     }
     var config = {
+        translate_model:{title:'Model dịch mặc định (nguồn ưu tiên)',subtitle:'Nguồn dùng cho cả trình đọc và biên tập khoảng A–B. Nhập ID: deepseek-flash, deepseek-v4-pro, gemini-flash-lite, gemini-flash, openrouter-free, groq-free, cloudflare-free, custom, lan-local. Để trống = DeepSeek Flash (trả phí). Muốn ưu tiên free thì nhập gemini-flash-lite rồi nhập Gemini API key bên dưới.',default:'',mode:'input',format:'text'},
         api_key:{title:'DeepSeek API key',subtitle:'Dùng khi chọn model DeepSeek, và là nguồn dự phòng khi nguồn miễn phí hết hạn mức. Chỉ gọi api.deepseek.com. Không chia sẻ khóa API.',default:'',mode:'input',format:'text'},
-        fallback_deepseek:{title:'Tự chuyển sang DeepSeek khi nguồn free lỗi',subtitle:'Khi nguồn miễn phí (Gemini, OpenRouter, Groq…) hết hạn mức hoặc lỗi, tự dùng DeepSeek Flash cho chương đó nếu đã nhập DeepSeek API key. Có phí DeepSeek cho lượt đó.',default:'true',mode:'toggle'},
+        fallback_deepseek:{title:'Tự chuyển sang DeepSeek khi nguồn free hết hạn mức',subtitle:'Chỉ khi nguồn miễn phí hết hạn mức (429) hoặc quá tải (5xx) mới tự dùng DeepSeek Flash cho chương đó (cần DeepSeek API key, có phí lượt đó). Lỗi sai/thiếu API key (401/403) sẽ báo lỗi để bạn sửa, KHÔNG âm thầm tính phí DeepSeek.',default:'true',mode:'toggle'},
         auto_split:{title:'Tự chia nhỏ khi chương bị cắt',subtitle:'Khi model trả kết quả bị cắt vì chương quá dài, tự chia đôi chương và biên tập từng nửa rồi ghép lại, thay vì phải chuyển sang DeepSeek. Giữ nguyên nguồn đang dùng.',default:'true',mode:'toggle'},
         gemini_api_key:{title:'Gemini API key (miễn phí)',subtitle:'Lấy tại aistudio.google.com/apikey. Dùng khi chọn model Gemini. Lưu ý: dữ liệu bản free có thể được Google dùng để huấn luyện.',default:'',mode:'input',format:'text'},
         openrouter_api_key:{title:'OpenRouter API key',subtitle:'Lấy tại openrouter.ai/keys. Dùng khi chọn model OpenRouter.',default:'',mode:'input',format:'text'},
