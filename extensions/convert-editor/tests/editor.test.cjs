@@ -23,8 +23,9 @@ function host(settings={}) {
       const input=body.messages[1].content;
       const reply=state.respond?state.respond(input):state.reply===undefined?'Đã sửa: '+input:state.reply;
       const payload=state.payload?state.payload(input):{text:reply,terms:state.terms};
+      const content=state.rawContent!==undefined?state.rawContent:(state.bad?'invalid':JSON.stringify(payload));
       const status=state.statusFor?state.statusFor(url,state.calls.length):state.status;
-      return {ok:status===200,status:status,text:()=>status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:state.bad?'invalid':JSON.stringify(payload)}}]})};
+      return {ok:status===200,status:status,text:()=>status!==200?'{}':JSON.stringify({choices:[{finish_reason:state.finish,message:{content:content}}]})};
     }});
   // vBook 1.2.9 inlines only the entry script's imports; it has no runtime load().
   state.run=(name,...args)=>{
@@ -271,4 +272,28 @@ test('a quota 429 does not waste free-provider retries, falls straight to DeepSe
   h.statusFor=url=>url.includes('deepseek')?200:429;
   assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
   assert.equal(h.calls.length,2);assert.match(h.calls[0].url,/googleapis/);assert.match(h.calls[1].url,/api\.deepseek\.com/);
+});
+
+test('Cloudflare Workers AI builds a per-account endpoint and uses its default model',()=>{
+  const h=host({translate_model:'cloudflare-free',cloudflare_api_key:'cf-key',cloudflare_account_id:'acc123'});h.respond=input=>input;
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls[0].url,'https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1/chat/completions');
+  assert.equal(h.calls[0].options.headers.Authorization,'Bearer cf-key');
+  assert.equal(h.calls[0].body.model,'@cf/meta/llama-3.3-70b-instruct-fp8-fast');
+  const noAcc=host({translate_model:'cloudflare-free',cloudflare_api_key:'cf-key',api_key:''});
+  assert.equal(noAcc.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);assert.equal(noAcc.calls.length,0);
+});
+
+test('custom JSON mode off omits response_format and accepts a plain-text reply',()=>{
+  const h=host({translate_model:'custom',custom_api_key:'c',custom_base_url:'http://127.0.0.1:8080',custom_model:'local',custom_json_mode:'false',api_key:''});
+  h.rawContent='Đoạn văn đã biên tập.';   // raw text, not a JSON envelope
+  assert.equal(h.run('translate.js','Nội dung gốc.','vi','qaa','chapterContent').data,'Đoạn văn đã biên tập.');
+  assert.equal(h.calls[0].body.response_format,undefined);assert.equal(h.calls[0].url,'http://127.0.0.1:8080/chat/completions');
+});
+
+test('custom JSON mode on still requires a valid JSON envelope',()=>{
+  const h=host({translate_model:'custom',custom_api_key:'c',custom_base_url:'http://127.0.0.1:8080',custom_model:'local',api_key:''});
+  h.rawContent='văn bản thuần, không JSON';
+  assert.equal(h.run('translate.js','Nội dung gốc.','vi','qaa','chapterContent').code,1);
+  assert.deepEqual(h.calls[0].body.response_format,{type:'json_object'});
 });

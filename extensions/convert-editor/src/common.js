@@ -78,7 +78,9 @@ var CE_PROVIDERS = {
     deepseek:   {name:'DeepSeek',   url:'https://api.deepseek.com/chat/completions',                               keyConfig:'api_key',            thinking:true,  maxTokens:65536, jsonMode:true},
     gemini:     {name:'Gemini',     url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', keyConfig:'gemini_api_key',     thinking:false, maxTokens:65536, jsonMode:true},
     openrouter: {name:'OpenRouter', url:'https://openrouter.ai/api/v1/chat/completions',                            keyConfig:'openrouter_api_key', thinking:false, maxTokens:32768, jsonMode:true},
-    groq:       {name:'Groq',       url:'https://api.groq.com/openai/v1/chat/completions',                          keyConfig:'groq_api_key',       thinking:false, maxTokens:32768, jsonMode:true},
+    groq:       {name:'Groq',       url:'https://api.groq.com/openai/v1/chat/completions',                          keyConfig:'groq_api_key',       thinking:false, maxTokens:32768, jsonMode:true, defaultModel:'openai/gpt-oss-120b'},
+    // Cloudflare Workers AI endpoint is per-account, so the URL is built from cloudflare_account_id in ceProviderContext.
+    cloudflare: {name:'Cloudflare', url:'',                                                                        keyConfig:'cloudflare_api_key', thinking:false, maxTokens:8192,  jsonMode:true, defaultModel:'@cf/meta/llama-3.3-70b-instruct-fp8-fast'},
     custom:     {name:'Tùy chỉnh',  url:'',                                                                         keyConfig:'custom_api_key',     thinking:false, maxTokens:0,     jsonMode:true}
 };
 
@@ -90,8 +92,9 @@ var CE_MODELS = [
     {id:'gemini-flash-lite', provider:'gemini',     remote:'gemini-flash-lite-latest', name:'Gemini Flash-Lite (miễn phí)',  description:'Miễn phí ~500 lượt/ngày. Dữ liệu bản free có thể được Google dùng để huấn luyện.'},
     {id:'gemini-flash',      provider:'gemini',     remote:'gemini-flash-latest',      name:'Gemini Flash (miễn phí)',       description:'Miễn phí, chất lượng hơn nhưng rất ít lượt/ngày.'},
     {id:'openrouter-free',   provider:'openrouter', remote:'',                         name:'OpenRouter (model free)',       description:'Miễn phí ~50 lượt/ngày. Nhập ID model vào ô OpenRouter.'},
-    {id:'groq-free',         provider:'groq',       remote:'',                         name:'Groq (miễn phí)',               description:'Miễn phí, rất nhanh, hạn mức token/ngày. Nhập ID model vào ô Groq.'},
-    {id:'custom',            provider:'custom',     remote:'',                         name:'Tùy chỉnh (OpenAI-compatible)', description:'Tự nhập endpoint, API key và ID model.'}
+    {id:'groq-free',         provider:'groq',       remote:'',                         name:'Groq (miễn phí)',               description:'Miễn phí, rất nhanh, hạn mức token/ngày. Mặc định openai/gpt-oss-120b; đổi ở ô Groq.'},
+    {id:'cloudflare-free',   provider:'cloudflare', remote:'',                         name:'Cloudflare Workers AI (miễn phí)', description:'Miễn phí ~10.000 neuron/ngày. Nhập Account ID + API token; mặc định Llama 3.3 70B.'},
+    {id:'custom',            provider:'custom',     remote:'',                         name:'Tùy chỉnh (OpenAI-compatible)', description:'Tự nhập endpoint, API key và ID model. Có thể tắt JSON mode cho server local (llama.cpp).'}
 ];
 
 function ceModelInfo(id) {
@@ -105,14 +108,23 @@ function ceNormalizeUrl(url) {
     return /\/chat\/completions$/.test(url) ? url : url + '/chat/completions';
 }
 
+function ceCloudflareUrl() {
+    var id = ceConfig('cloudflare_account_id', '').trim();
+    return id ? 'https://api.cloudflare.com/client/v4/accounts/' + id + '/ai/v1/chat/completions' : '';
+}
+
 function ceProviderContext(modelId) {
     var info = ceModelInfo(modelId), base = CE_PROVIDERS[info.provider];
+    var url = base.url;
+    if (info.provider === 'custom') url = ceNormalizeUrl(ceConfig('custom_base_url', ''));
+    else if (info.provider === 'cloudflare') url = ceCloudflareUrl();
+    // Local servers (llama.cpp) often ignore response_format and then return non-JSON, so let the custom source opt out.
+    var jsonMode = info.provider === 'custom' ? (ceConfig('custom_json_mode', 'true') === 'true') : base.jsonMode;
     return {
-        provider: info.provider, name: base.name, label: info.name,
-        url: info.provider === 'custom' ? ceNormalizeUrl(ceConfig('custom_base_url', '')) : base.url,
-        remote: info.remote || ceConfig(info.provider + '_model', '').trim(),
+        provider: info.provider, name: base.name, label: info.name, url: url,
+        remote: info.remote || ceConfig(info.provider + '_model', base.defaultModel || '').trim(),
         key: ceConfig(base.keyConfig, '').trim(),
-        thinking: base.thinking, maxTokens: base.maxTokens, jsonMode: base.jsonMode
+        thinking: base.thinking, maxTokens: base.maxTokens, jsonMode: jsonMode
     };
 }
 
@@ -253,18 +265,28 @@ function ceProviderRequest(prompt, text, ctx) {
             503:ctx.name + ' đang quá tải (thử lại).'};
         throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry, transient);
     }
-    var result, choice, data;
+    var result, choice;
     try { result = JSON.parse(response.text()); choice = result.choices[0]; }
     catch (e2) { throw ceError(ctx.name + ' trả về dữ liệu không hợp lệ; chưa lưu chương.', true); }
     if (!choice || choice.finish_reason !== 'stop') throw ceError('Kết quả ' + ctx.name + ' chưa hoàn chỉnh hoặc bị cắt; chưa lưu chương.', true);
-    try { data = JSON.parse(choice.message.content); }
-    catch (e3) { throw ceError(ctx.name + ' trả sai JSON; chưa lưu chương.', true); }
-    if (!data || typeof data.text !== 'string' || !data.text.trim()) throw ceError(ctx.name + ' không trả toàn văn trong trường text; chưa lưu chương.', true);
-    var edited = data.text.replace(/\r\n?/g, '\n').trim();
+    var content = choice.message ? String(choice.message.content || '') : '', edited, terms;
+    if (ctx.jsonMode) {
+        var data;
+        try { data = JSON.parse(content); }
+        catch (e3) { throw ceError(ctx.name + ' trả sai JSON; chưa lưu chương.', true); }
+        if (!data || typeof data.text !== 'string' || !data.text.trim()) throw ceError(ctx.name + ' không trả toàn văn trong trường text; chưa lưu chương.', true);
+        edited = data.text; terms = data.terms;
+    } else {
+        // JSON mode off (e.g. local llama.cpp): accept {"text":…} if the model still sent it, else use the raw reply as the chapter.
+        try { var maybe = JSON.parse(content); if (maybe && typeof maybe.text === 'string') { content = maybe.text; terms = maybe.terms; } } catch (e4) {}
+        if (!content.trim()) throw ceError(ctx.name + ' trả kết quả rỗng; chưa lưu chương.', true);
+        edited = content;
+    }
+    edited = edited.replace(/\r\n?/g, '\n').trim();
     // Reject obvious summaries, without imposing paragraph counts or claiming semantic verification.
     if (text.length >= 1000 && edited.length < text.length * 0.2)
         throw ceError('Kết quả ' + ctx.name + ' ngắn bất thường, có thể đã tóm tắt hoặc thiếu nội dung; chưa lưu chương.', true);
-    return {text:edited,terms:data.terms};
+    return {text:edited,terms:terms};
 }
 
 function ceChapterRequest(text, options) {
@@ -294,8 +316,8 @@ function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.4.2: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
-    console.log('Editor 1.4.2: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+    if (cached !== null) { console.log('Editor 1.4.3: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Editor 1.4.3: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
