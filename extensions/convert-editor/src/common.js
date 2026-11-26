@@ -357,11 +357,13 @@ function ceProviderRequest(prompt, text, ctx) {
     } catch (e) { throw ceError('Không kết nối được ' + ctx.name + '. Kiểm tra mạng rồi thử lại.', true, true); }
     if (!response.ok) {
         // 5xx (e.g. Gemini free "high demand" 503) is a transient spike: retry the same provider before paying DeepSeek.
-        // 429/401/402/403 mean the free source is out of capacity or misconfigured, so go straight to fallback.
+        // 429 means the free source is out of daily quota, so fall back to DeepSeek is the whole point.
+        // 401/402/403 are config/billing errors (wrong or missing key, no permission): falling back would silently bill
+        // DeepSeek while hiding a key the user must fix, so surface them instead (non-retryable, no fallback).
         var transient = response.status >= 500;
-        var retry = transient || response.status === 429 || response.status === 401 || response.status === 402 || response.status === 403;
-        var messages = {401:'API key ' + ctx.name + ' không hợp lệ.',402:'Tài khoản ' + ctx.name + ' không đủ số dư.',
-            403:ctx.name + ' từ chối yêu cầu.',429:ctx.name + ' đang giới hạn tốc độ hoặc đã hết hạn mức miễn phí.',
+        var retry = transient || response.status === 429;
+        var messages = {401:'API key ' + ctx.name + ' không hợp lệ (kiểm tra lại key trong cài đặt).',402:'Tài khoản ' + ctx.name + ' không đủ số dư.',
+            403:ctx.name + ' từ chối yêu cầu (key không có quyền hoặc sai cấu hình).',429:ctx.name + ' đang giới hạn tốc độ hoặc đã hết hạn mức miễn phí.',
             503:ctx.name + ' đang quá tải (thử lại).'};
         throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry, transient);
     }
@@ -453,8 +455,8 @@ function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.4.6: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
-    console.log('Editor 1.4.6: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+    if (cached !== null) { console.log('Editor 1.4.7: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Editor 1.4.7: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
