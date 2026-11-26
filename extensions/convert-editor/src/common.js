@@ -135,7 +135,10 @@ var CE_PROVIDERS = {
     groq:       {name:'Groq',       url:'https://api.groq.com/openai/v1/chat/completions',                          keyConfig:'groq_api_key',       thinking:false, maxTokens:32768, jsonMode:true, defaultModel:'openai/gpt-oss-120b'},
     // Cloudflare Workers AI endpoint is per-account, so the URL is built from cloudflare_account_id in ceProviderContext.
     cloudflare: {name:'Cloudflare', url:'',                                                                        keyConfig:'cloudflare_api_key', thinking:false, maxTokens:8192,  jsonMode:true, defaultModel:'@cf/meta/llama-3.3-70b-instruct-fp8-fast'},
-    custom:     {name:'Tùy chỉnh',  url:'',                                                                         keyConfig:'custom_api_key',     thinking:false, maxTokens:0,     jsonMode:true}
+    custom:     {name:'Tùy chỉnh',  url:'',                                                                         keyConfig:'custom_api_key',     thinking:false, maxTokens:0,     jsonMode:true},
+    // Local model on the user's PC reached over wifi LAN (Ollama/llama.cpp). URL built from lan_base_url; key optional
+    // (local servers rarely need one); JSON mode off by default and a longer timeout since local hardware is slower.
+    lan:        {name:'PC local (LAN)', url:'',                                                                    keyConfig:'lan_api_key',        thinking:false, maxTokens:0,     jsonMode:false}
 };
 
 // The vBook model picker (model.js) doubles as the provider picker: each entry carries its provider and the id sent upstream.
@@ -148,7 +151,8 @@ var CE_MODELS = [
     {id:'openrouter-free',   provider:'openrouter', remote:'',                         name:'OpenRouter (model free)',       description:'Miễn phí ~50 lượt/ngày. Nhập ID model vào ô OpenRouter.'},
     {id:'groq-free',         provider:'groq',       remote:'',                         name:'Groq (miễn phí)',               description:'Miễn phí, rất nhanh, hạn mức token/ngày. Mặc định openai/gpt-oss-120b; đổi ở ô Groq.'},
     {id:'cloudflare-free',   provider:'cloudflare', remote:'',                         name:'Cloudflare Workers AI (miễn phí)', description:'Miễn phí ~10.000 neuron/ngày. Nhập Account ID + API token; mặc định Llama 3.3 70B.'},
-    {id:'custom',            provider:'custom',     remote:'',                         name:'Tùy chỉnh (OpenAI-compatible)', description:'Tự nhập endpoint, API key và ID model. Có thể tắt JSON mode cho server local (llama.cpp).'}
+    {id:'custom',            provider:'custom',     remote:'',                         name:'Tùy chỉnh (OpenAI-compatible)', description:'Tự nhập endpoint, API key và ID model. Có thể tắt JSON mode cho server local (llama.cpp).'},
+    {id:'lan-local',         provider:'lan',        remote:'',                         name:'PC local (LAN) – Ollama/llama.cpp', description:'Model chạy trên PC, điện thoại gọi qua wifi LAN. Nhập địa chỉ IP:port của PC và ID model; JSON mode mặc định tắt, không cần API key.'}
 ];
 
 function ceModelInfo(id) {
@@ -167,18 +171,29 @@ function ceCloudflareUrl() {
     return id ? 'https://api.cloudflare.com/client/v4/accounts/' + id + '/ai/v1/chat/completions' : '';
 }
 
+// Timeout per request. A local PC model is slower than a cloud API, so default LAN longer; request_timeout (seconds) overrides.
+function ceRequestTimeout(provider) {
+    var t = parseInt(ceConfig('request_timeout', ''), 10);
+    if (t > 0) return Math.min(t, 1800) * 1000;
+    return provider === 'lan' ? 600000 : 180000;
+}
+
 function ceProviderContext(modelId) {
     var info = ceModelInfo(modelId), base = CE_PROVIDERS[info.provider];
     var url = base.url;
     if (info.provider === 'custom') url = ceNormalizeUrl(ceConfig('custom_base_url', ''));
+    else if (info.provider === 'lan') url = ceNormalizeUrl(ceConfig('lan_base_url', ''));
     else if (info.provider === 'cloudflare') url = ceCloudflareUrl();
-    // Local servers (llama.cpp) often ignore response_format and then return non-JSON, so let the custom source opt out.
-    var jsonMode = info.provider === 'custom' ? (ceConfig('custom_json_mode', 'true') === 'true') : base.jsonMode;
+    // Local servers (llama.cpp) often ignore response_format and then return non-JSON, so custom and LAN can opt out.
+    var jsonMode = info.provider === 'custom' ? (ceConfig('custom_json_mode', 'true') === 'true')
+        : info.provider === 'lan' ? (ceConfig('lan_json_mode', 'false') === 'true') : base.jsonMode;
+    // Local servers usually need no API key; fall back to a harmless placeholder so the Authorization header is still valid.
+    var key = ceConfig(base.keyConfig, info.provider === 'lan' ? 'local' : '').trim();
     return {
         provider: info.provider, name: base.name, label: info.name, url: url,
         remote: info.remote || ceConfig(info.provider + '_model', base.defaultModel || '').trim(),
-        key: ceConfig(base.keyConfig, '').trim(),
-        thinking: base.thinking, maxTokens: base.maxTokens, jsonMode: jsonMode
+        key: key || (info.provider === 'lan' ? 'local' : ''),
+        thinking: base.thinking, maxTokens: base.maxTokens, jsonMode: jsonMode, timeout: ceRequestTimeout(info.provider)
     };
 }
 
@@ -311,7 +326,7 @@ function ceProviderRequest(prompt, text, ctx) {
     var response;
     try {
         response = fetch(ctx.url, {
-            method:'POST', timeout:180000,
+            method:'POST', timeout:ctx.timeout || 180000,
             headers:{'Content-Type':'application/json','Authorization':'Bearer ' + ctx.key},
             body:JSON.stringify(payload)
         });
@@ -414,8 +429,8 @@ function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.4.4: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
-    console.log('Editor 1.4.4: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+    if (cached !== null) { console.log('Editor 1.4.5: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Editor 1.4.5: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),

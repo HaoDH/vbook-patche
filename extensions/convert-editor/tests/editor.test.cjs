@@ -375,3 +375,36 @@ test('action offers memory export/import without spending API calls',()=>{
   assert.equal(result.data.export_memory.script,'export-memory.js');
   assert.equal(h.calls.length,0);
 });
+
+test('PC local (LAN) routes to the LAN endpoint, needs no key, defaults JSON mode off with a longer timeout',()=>{
+  const h=host({translate_model:'lan-local',lan_base_url:'http://192.168.1.10:8080',lan_model:'qwen',api_key:''});
+  h.rawContent='Đoạn đã biên tập.';   // plain text, no JSON envelope
+  const result=h.run('translate.js','Nội dung gốc.','vi','qaa','chapterContent');
+  assert.equal(result.data,'Đoạn đã biên tập.');
+  assert.equal(h.calls[0].url,'http://192.168.1.10:8080/chat/completions');
+  assert.equal(h.calls[0].body.response_format,undefined);
+  assert.equal(h.calls[0].options.headers.Authorization,'Bearer local');   // placeholder key, none entered
+  assert.equal(h.calls[0].options.timeout,600000);
+});
+
+test('request_timeout overrides the per-request timeout and LAN JSON mode can be turned on',()=>{
+  const h=host({translate_model:'lan-local',lan_base_url:'http://127.0.0.1:8080',lan_model:'q',lan_json_mode:'true',request_timeout:'900',api_key:''});
+  h.respond=input=>input;
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);
+  assert.deepEqual(h.calls[0].body.response_format,{type:'json_object'});
+  assert.equal(h.calls[0].options.timeout,900000);
+});
+
+test('PC local (LAN) without an endpoint fails before any call and does not fall back without a DeepSeek key',()=>{
+  const h=host({translate_model:'lan-local',lan_model:'q',api_key:''});
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);
+  assert.equal(h.calls.length,0);
+});
+
+test('LAN preset, timeout field appear in config and the model picker',()=>{
+  const cfg=host().run('config.js');
+  assert.equal(cfg.data.lan_base_url.mode,'input');
+  assert.equal(cfg.data.lan_json_mode.mode,'toggle');
+  assert.equal(cfg.data.request_timeout.format,'number');
+  assert.ok(host().run('model.js').data.map(m=>m.id).includes('lan-local'));
+});

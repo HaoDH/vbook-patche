@@ -1,18 +1,18 @@
-# DeepSeek – Biên tập truyện convert 1.4.4
+# DeepSeek – Biên tập truyện convert 1.4.5
 
 Biên tập truyện **đã convert sang tiếng Việt (QT/Hán Việt)** thành tiếng Việt tự nhiên. Bản 1.3.0 gửi **nguyên chương trong một yêu cầu** để AI có đủ ngữ cảnh và tự sửa xuống dòng, như khi dán toàn văn lên web. Không chia nhóm đoạn, không gắn ID, không buộc số đoạn kết quả bằng bản gốc.
 
 ## Cập nhật trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **13**, tương ứng **1.4.4**. Không gỡ extension để cập nhật.
+2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **14**, tương ứng **1.4.5**. Không gỡ extension để cập nhật.
 3. Mở cài đặt extension, giữ/nhập DeepSeek API key. Trong cài đặt dịch của truyện chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**.
-4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.4: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
+4. Tải lại chương. Nhật ký mới có dòng **Editor 1.4.5: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
 
 Đường dẫn ZIP trong nguồn giữ cố định để các lần cập nhật dùng cùng định danh:
 https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
-Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.4.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
+Nếu cần ZIP thủ công: `vbook-convert-editor-1.4.5.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
 
 ## Cách biên tập nguyên chương
 
@@ -49,10 +49,13 @@ Bản 1.4.3 thêm lựa chọn nguồn AI ngoài DeepSeek, chọn ngay trong **b
 | Groq (miễn phí) | groq.com | Miễn phí | token/ngày | Nhanh; mặc định `openai/gpt-oss-120b`, đổi ở ô Groq |
 | Cloudflare Workers AI (miễn phí) | cloudflare.com | Miễn phí | ~10.000 neuron/ngày | Nhập Account ID + API token; mặc định Llama 3.3 70B |
 | Tùy chỉnh | tự nhập | Tùy nguồn | — | Endpoint + key + model (vd Z.ai GLM, hoặc server local llama.cpp) |
+| PC local (LAN) | PC của bạn | Miễn phí | — | Model chạy trên PC, điện thoại gọi qua wifi LAN. Xem [LOCAL-LAN.md](LOCAL-LAN.md) |
 
 Các con số hạn mức lấy từ trang tổng hợp bên thứ ba (tháng 9–11/2026) và có thể thay đổi; kiểm tra lại với trang chính thức của từng nhà cung cấp.
 
 **Cấu hình:** mở cài đặt extension, nhập API key cho nguồn muốn dùng (ô DeepSeek, Gemini, OpenRouter, Groq, Cloudflare hoặc Tùy chỉnh), rồi trong cài đặt dịch của truyện chọn model tương ứng. Cloudflare cần cả **Account ID** và **API token** (ô riêng). Endpoint Cloudflare được dựng từ Account ID.
+
+**Dịch bằng model local trên PC qua LAN (mới ở 1.4.5):** chọn nguồn **PC local (LAN)** để chạy model ngay trên PC (Ollama/llama.cpp) và cho điện thoại gọi qua cùng wifi — miễn phí, riêng tư, không giới hạn lượt. Có ô riêng *Địa chỉ PC local (LAN)*, *ID model*, *JSON mode* (mặc định tắt), *API key* (để trống được) và *Thời gian chờ mỗi chương* (mặc định 600 giây cho local). Hướng dẫn đầy đủ (dựng server, mở LAN với `--host 0.0.0.0`, firewall Windows, lấy IP): **[LOCAL-LAN.md](LOCAL-LAN.md)**.
 
 **Dùng server local / endpoint lạ (1.4.3):** với nguồn **Tùy chỉnh**, có ô *“Dùng JSON mode cho nguồn Tùy chỉnh”*. Bật khi nguồn hỗ trợ `response_format` JSON (API lớn). **Tắt** khi cắm server local như `llama.cpp`/Ollama hoặc model không hỗ trợ JSON mode: extension sẽ không gửi `response_format` và nhận thẳng văn bản trả về làm nội dung chương (nếu model vẫn trả JSON `{"text":…}` thì vẫn bóc đúng). Cắm local: nhập `http://127.0.0.1:8080` vào ô endpoint, ô key nhập ký tự bất kỳ.
 
@@ -62,7 +65,7 @@ Các con số hạn mức lấy từ trang tổng hợp bên thứ ba (tháng 9�
 
 **Cache theo nguồn:** chương biên tập bằng nguồn/model nào thì lưu riêng theo nguồn đó. Đổi sang model khác sẽ biên tập lại (có thể tốn hạn mức/phí); đổi về đúng model cũ thì dùng lại bản đã lưu.
 
-**Vì sao vẫn thấy gọi DeepSeek khi đã chọn Gemini?** Mở **Nhật ký** của chương: mỗi lần biên tập có dòng `Editor 1.4.4: nguồn <tên nguồn> [<model>]…`. Nếu thấy `Nguồn Gemini lỗi: … Tự chuyển sang DeepSeek` thì nghĩa là Gemini lỗi (thiếu key trong ô **Gemini API key**, hết hạn mức, hoặc quá tải). Kiểm tra: đã dán Gemini key vào đúng ô Gemini chưa, và trong cài đặt dịch của truyện đã chọn đúng model **Gemini Flash-Lite** chưa (không phải chọn ở extension khác).
+**Vì sao vẫn thấy gọi DeepSeek khi đã chọn Gemini?** Mở **Nhật ký** của chương: mỗi lần biên tập có dòng `Editor 1.4.5: nguồn <tên nguồn> [<model>]…`. Nếu thấy `Nguồn Gemini lỗi: … Tự chuyển sang DeepSeek` thì nghĩa là Gemini lỗi (thiếu key trong ô **Gemini API key**, hết hạn mức, hoặc quá tải). Kiểm tra: đã dán Gemini key vào đúng ô Gemini chưa, và trong cài đặt dịch của truyện đã chọn đúng model **Gemini Flash-Lite** chưa (không phải chọn ở extension khác).
 
 ## Prompt và bộ nhớ tên
 
@@ -120,7 +123,7 @@ Không cần thư viện npm:
 node --test tests/editor.test.cjs
 ```
 
-42 kiểm thử cho luồng nguyên chương, bố cục đầu ra tự do, chương 153 dòng dài hơn 12.000 ký tự vẫn một lượt, cache/model/prompt, bộ nhớ tên, nhiều nguồn AI và tự chuyển nguồn, phong cách theo thể loại, glossary dùng chung, tự chia nhỏ khi chương bị cắt, xuất/nhập bộ nhớ, cấu hình một tầng, ngôn ngữ và A–B. Kiểm tra thêm với `core.js` lấy từ APK vBook 1.2.9 bằng cầu nối mô phỏng: API key hiện được, gửi toàn chương và giữ xuống dòng trong kết quả. Chưa gọi API trả phí hoặc xác nhận trực tiếp trên điện thoại; chưa đánh giá chất lượng biên tập bằng phản hồi AI thật.
+46 kiểm thử cho luồng nguyên chương, bố cục đầu ra tự do, chương 153 dòng dài hơn 12.000 ký tự vẫn một lượt, cache/model/prompt, bộ nhớ tên, nhiều nguồn AI và tự chuyển nguồn, nguồn PC local (LAN) và thời gian chờ tùy chỉnh, phong cách theo thể loại, glossary dùng chung, tự chia nhỏ khi chương bị cắt, xuất/nhập bộ nhớ, cấu hình một tầng, ngôn ngữ và A–B. Kiểm tra thêm với `core.js` lấy từ APK vBook 1.2.9 bằng cầu nối mô phỏng: API key hiện được, gửi toàn chương và giữ xuống dòng trong kết quả. Chưa gọi API trả phí hoặc xác nhận trực tiếp trên điện thoại; chưa đánh giá chất lượng biên tập bằng phản hồi AI thật.
 
 Tài liệu vBook: https://github.com/Darkrai9x/vbook-extensions/blob/master/extension-api.md
 DeepSeek Chat Completions: https://api-docs.deepseek.com/api/create-chat-completion/
