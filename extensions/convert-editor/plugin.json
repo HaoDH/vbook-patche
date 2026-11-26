@@ -2,9 +2,9 @@
   "metadata": {
     "name": "DeepSeek – Biên tập truyện convert",
     "author": "HaoDH",
-    "version": 12,
+    "version": 13,
     "source": "https://api.deepseek.com",
-    "description": "Biên tập nguyên chương Việt convert bằng nhiều nguồn AI (DeepSeek, Gemini free, Cloudflare Workers AI, Groq, OpenRouter, server local/tùy chỉnh); tự thử lại và chuyển nguồn; lưu toàn chương và bộ nhớ tên theo truyện.",
+    "description": "Biên tập nguyên chương Việt convert bằng nhiều nguồn AI (DeepSeek, Gemini free, Cloudflare Workers AI, Groq, OpenRouter, server local/tùy chỉnh); tự thử lại, chuyển nguồn và chia nhỏ chương dài; prompt theo thể loại; bộ nhớ tên theo truyện và dùng chung giữa các truyện.",
     "locale": "vi_VN",
     "regexp": "",
     "type": "translate",

@@ -63,13 +63,67 @@ function ceRemember(terms, input, output, options) {
     }
 }
 
+// Global (bookId='') clipboard so a story's learned names/terms can be carried into another story.
+var CE_CLIPBOARD_TABLE = 'ce_shared_memory';
+
+// Copy this book's character/place/term memory into the shared clipboard. Returns how many rows were written.
+function ceExportMemory(bookId) {
+    if (!bookId) return 0;
+    var count = 0;
+    for (var kind in CE_MEMORY_TABLES) {
+        if (!Object.prototype.hasOwnProperty.call(CE_MEMORY_TABLES, kind)) continue;
+        var rows;
+        try { rows = localDatabase.list(bookId, CE_MEMORY_TABLES[kind], 0, 1000) || []; }
+        catch (e) { rows = []; }
+        for (var i = 0; i < rows.length; i++) {
+            var source = String(rows[i].key || '').trim(), target = String(rows[i].value || '').trim();
+            if (!source) continue;
+            try { if (localDatabase.upsert('', CE_CLIPBOARD_TABLE, kind + '|' + source, target || source) !== false) count++; }
+            catch (e2) {}
+        }
+    }
+    return count;
+}
+
+// Pour the shared clipboard into this book's own memory tables, never overwriting a name the book already has.
+function ceImportMemory(bookId) {
+    if (!bookId) return {added:0, skipped:0};
+    var rows;
+    try { rows = localDatabase.list('', CE_CLIPBOARD_TABLE, 0, 5000) || []; }
+    catch (e) { rows = []; }
+    var added = 0, skipped = 0;
+    for (var i = 0; i < rows.length; i++) {
+        var key = String(rows[i].key || ''), bar = key.indexOf('|');
+        if (bar < 0) continue;
+        var kind = key.substring(0, bar), source = key.substring(bar + 1).trim(), target = String(rows[i].value || '').trim();
+        if (!Object.prototype.hasOwnProperty.call(CE_MEMORY_TABLES, kind) || !source) continue;
+        var table = CE_MEMORY_TABLES[kind];
+        try {
+            var existing = localDatabase.get(bookId, table, source);
+            if (existing !== null && existing !== undefined) { skipped++; continue; }
+            if (localDatabase.upsert(bookId, table, source, target || source) !== false) added++; else skipped++;
+        } catch (e2) { skipped++; }
+    }
+    return {added:added, skipped:skipped};
+}
+
 var CE_VERSION = 'whole-1';
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
     natural: 'Tiếng Việt tự nhiên, rõ nghĩa, giữ sắc thái và giọng kể của bản gốc.',
     wuxia: 'Giữ chất kiếm hiệp/tiên hiệp, tên cảnh giới và thuật ngữ Hán Việt; câu kể tự nhiên, xưng hô theo ngữ cảnh.',
-    modern: 'Tiếng Việt hiện đại, hội thoại tự nhiên; không tự đổi bối cảnh, địa danh, tên riêng hoặc tiền tệ.'
+    modern: 'Tiếng Việt hiện đại, hội thoại tự nhiên; không tự đổi bối cảnh, địa danh, tên riêng hoặc tiền tệ.',
+    ngontinh: 'Văn ngôn tình, cảm xúc tình cảm mượt mà, lời thoại tự nhiên; giữ xưng hô thân mật đúng ngữ cảnh.',
+    cungdau: 'Giọng cung đấu cổ trang, lời lẽ thâm trầm; giữ tôn ti thứ bậc và xưng hô cung đình.',
+    huyenhuyen: 'Huyền huyễn/dị giới: giữ thuật ngữ hệ thống, cấp bậc, kỹ năng, công pháp; câu kể mạch lạc.',
+    khoahuyen: 'Khoa học viễn tưởng: giữ thuật ngữ công nghệ chính xác; câu văn rõ ràng, không thần bí hóa.',
+    trinhtham: 'Trinh thám/suy luận: giữ chính xác manh mối và chi tiết; giọng tỉnh táo, mạch lạc.'
+};
+// Display names for the style picker (style.js); keys without a name fall back to the key itself.
+var CE_STYLE_NAMES = {
+    natural:'Tự nhiên', wuxia:'Kiếm hiệp / Tiên hiệp', modern:'Hiện đại / Đô thị',
+    ngontinh:'Ngôn tình', cungdau:'Cung đấu', huyenhuyen:'Huyền huyễn', khoahuyen:'Khoa huyễn', trinhtham:'Trinh thám'
 };
 
 // Every provider speaks the OpenAI chat-completions shape, so changing provider is only a URL + key + model swap.
@@ -151,6 +205,7 @@ function ceSettings(model, style) {
     var instructions = ceConfig(id ? 'instructions_' + id : 'instructions', ceConfig('instructions', ''));
     var glossary = ceConfig(id ? 'glossary_' + id : 'glossary', ceConfig('glossary', ''));
     var options = { bookId: id, model: model, style: style, instructions: instructions, glossary: glossary,
+        sharedGlossary: ceConfig('shared_glossary', ''),
         systemTemplate: ceConfig('system_prompt', ceDefaultSystemPrompt()), stylePrompt: ceStylePrompt(style),
         useMemory:ceConfig('use_memory','true') === 'true', autoMemory:ceConfig('auto_memory','true') === 'true' };
     options.autoMemory = options.autoMemory && options.useMemory;
@@ -158,6 +213,7 @@ function ceSettings(model, style) {
     options.prompt = cePrompt(options);
     options.providerCtx = ceProviderContext(model);
     options.fallback = ceConfig('fallback_deepseek', 'true') === 'true';
+    options.autoSplit = ceConfig('auto_split', 'true') === 'true';
     // DeepSeek signatures stay byte-identical to 1.3.x so paid chapters are reused; other providers also key on the
     // upstream model id, so changing openrouter_model/groq_model/custom_model re-edits instead of serving a stale result.
     var sigModel = model + (options.providerCtx.provider !== 'deepseek' && options.providerCtx.remote ? '@' + options.providerCtx.remote : '');
@@ -214,12 +270,16 @@ function ceDefaultSystemPrompt() {
 }
 
 function cePrompt(options) {
+    // Shared glossary applies to every story; per-book glossary adds terms for this story only. Per-book wins on conflict.
+    var manual = [];
+    if (options.sharedGlossary) manual.push('TÊN / THUẬT NGỮ DÙNG CHUNG (áp dụng mọi truyện):\n' + options.sharedGlossary);
+    if (options.glossary) manual.push('TÊN / THUẬT NGỮ RIÊNG CHO TRUYỆN NÀY (ưu tiên khi khác bản chung):\n' + options.glossary);
     var values = {
         source_language:'tiếng Việt convert QT/Hán Việt', target_language:'tiếng Việt tự nhiên',
         style_prompt: 'PHONG CÁCH BIÊN TẬP:\n' + options.stylePrompt,
         source_prompt: 'Biên tập toàn bộ nguyên chương, giữ đầy đủ diễn biến từ đầu đến cuối.',
         custom_instruction: options.instructions ? 'YÊU CẦU RIÊNG CHO TRUYỆN:\n' + options.instructions : '',
-        memory_prompt: options.glossary ? 'TÊN / THUẬT NGỮ DO NGƯỜI DÙNG CUNG CẤP:\n' + options.glossary : ''
+        memory_prompt: manual.join('\n')
     };
     var prompt = options.systemTemplate.replace(/\{(source_language|target_language|style_prompt|source_prompt|custom_instruction|memory_prompt)\}/g,
         function (_, key) { return values[key]; });
@@ -232,8 +292,9 @@ function cePrompt(options) {
 
 // retryable: eligible to fall back to DeepSeek. transient: worth retrying the SAME provider first
 // (server busy / network), as opposed to quota/auth/bad-output which another identical call won't fix.
-function ceError(message, retryable, transient) {
-    var e = new Error(message); e.retryable = retryable; e.transient = !!transient; return e;
+// truncated: the model hit its output ceiling mid-chapter, so splitting the input in half may let it finish.
+function ceError(message, retryable, transient, truncated) {
+    var e = new Error(message); e.retryable = retryable; e.transient = !!transient; e.truncated = !!truncated; return e;
 }
 
 // One OpenAI-style chat-completions call against a single provider. Retryable errors (quota/rate/auth/server/cut-off/bad
@@ -268,7 +329,8 @@ function ceProviderRequest(prompt, text, ctx) {
     var result, choice;
     try { result = JSON.parse(response.text()); choice = result.choices[0]; }
     catch (e2) { throw ceError(ctx.name + ' trả về dữ liệu không hợp lệ; chưa lưu chương.', true); }
-    if (!choice || choice.finish_reason !== 'stop') throw ceError('Kết quả ' + ctx.name + ' chưa hoàn chỉnh hoặc bị cắt; chưa lưu chương.', true);
+    // finish_reason 'length' means the model ran out of output budget mid-chapter; flag it so ceChapterRequest can split and retry.
+    if (!choice || choice.finish_reason !== 'stop') throw ceError('Kết quả ' + ctx.name + ' chưa hoàn chỉnh hoặc bị cắt; chưa lưu chương.', true, false, choice && choice.finish_reason === 'length');
     var content = choice.message ? String(choice.message.content || '') : '', edited, terms;
     if (ctx.jsonMode) {
         var data;
@@ -289,6 +351,27 @@ function ceProviderRequest(prompt, text, ctx) {
     return {text:edited,terms:terms};
 }
 
+// Cut text into two balanced halves at the paragraph (blank-line) boundary nearest the midpoint, else at a line break.
+// Returns null when the text has no interior break to cut on, which stops auto-split recursion at a single paragraph.
+function ceSplitText(text) {
+    var t = String(text);
+    function at(sep) {
+        var mid = t.length / 2, best = -1, bestDist = Infinity, idx = t.indexOf(sep);
+        while (idx >= 0) {
+            var cut = idx + sep.length;
+            if (cut > 0 && cut < t.length) {
+                var dist = Math.abs(cut - mid);
+                if (dist < bestDist) { bestDist = dist; best = cut; }
+            }
+            idx = t.indexOf(sep, idx + 1);
+        }
+        if (best < 0) return null;
+        var a = t.substring(0, best).replace(/\s+$/, ''), b = t.substring(best).replace(/^\s+/, '');
+        return a && b ? [a, b] : null;
+    }
+    return at('\n\n') || at('\n') || null;
+}
+
 function ceChapterRequest(text, options) {
     var prompt = options.prompt + ceMemoryContext(text, options);
     if (options.autoMemory) prompt += '\nThêm "terms":[["loại","tên nguyên dạng"],...] tối đa 8; loại character, place hoặc term. Chỉ tên rõ ràng có nguyên dạng ở cả đầu vào và đầu ra; không đại từ/suy đoán. Không có: [].';
@@ -300,8 +383,23 @@ function ceChapterRequest(text, options) {
         try { return ceProviderRequest(prompt, text, primary); }
         catch (e) {
             lastErr = e;
+            // Re-sending the same oversized chapter just truncates again; break out to split it instead of burning retries.
+            if (e.truncated) break;
             if (e.transient && i < attempts - 1) { console.log('Nguồn ' + primary.name + ' tạm bận, thử lại ' + (i + 1) + '/' + (attempts - 1) + '…'); continue; }
             break;
+        }
+    }
+    // The chapter overran the model's output budget in one shot: split it in half and edit each part on the same source,
+    // instead of paying DeepSeek. Each half runs the full retry/fallback path; terms from both halves are merged.
+    if (lastErr.truncated && options.autoSplit) {
+        var halves = ceSplitText(text);
+        if (halves) {
+            console.log('Chương dài quá một lượt của ' + primary.name + '; tự chia đôi rồi biên tập từng nửa.');
+            var first = ceChapterRequest(halves[0], options), second = ceChapterRequest(halves[1], options);
+            var terms = [];
+            if (Array.isArray(first.terms)) terms = terms.concat(first.terms);
+            if (Array.isArray(second.terms)) terms = terms.concat(second.terms);
+            return {text:(first.text + '\n\n' + second.text).replace(/\r\n?/g, '\n').trim(), terms:terms};
         }
     }
     // Fall back once to paid DeepSeek Flash only when the free source is genuinely unavailable. Never DeepSeek -> DeepSeek.
@@ -316,8 +414,8 @@ function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Editor 1.4.3: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
-    console.log('Editor 1.4.3: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+    if (cached !== null) { console.log('Editor 1.4.4: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Editor 1.4.4: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
