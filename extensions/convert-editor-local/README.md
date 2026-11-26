@@ -1,4 +1,4 @@
-# Local AI – Biên tập truyện convert 1.0.0
+# Local AI – Biên tập truyện convert 1.0.1
 
 Bản **chỉ chạy local** của extension biên tập truyện convert: dùng một model AI chạy ngay trên máy bạn (Ollama, llama.cpp, LM Studio), điện thoại gọi qua **wifi LAN**. **Miễn phí, riêng tư, không gọi dịch vụ ngoài và không có fallback trả phí** — nếu server local không kết nối được, extension báo lỗi rõ ràng chứ không âm thầm dùng API khác.
 
@@ -7,7 +7,7 @@ Bản **chỉ chạy local** của extension biên tập truyện convert: dùng
 ## Cập nhật / cài trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cài **Local AI – Biên tập truyện convert** (metadata version **1**).
+2. Cài **Local AI – Biên tập truyện convert** (metadata version **2**).
 3. Trong cài đặt dịch của truyện: nguồn **Việt convert (QT/Hán Việt)**, đích **Tiếng Việt – biên tập**, model **Local (PC qua LAN)**.
 
 Đường dẫn ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor-local.zip
@@ -31,7 +31,7 @@ Model gợi ý cho máy có GPU ~10 GB: **Qwen3.5-9B Q4_K_M** (tiếng Việt t�
 
 Mở cài đặt extension:
 
-- **Địa chỉ server model (IP:port):** vd `http://192.168.1.10:1234/v1` (LM Studio) hoặc `http://192.168.1.10:8080` (llama.cpp). Nhớ có `/v1` với LM Studio và Ollama.
+- **Địa chỉ server model (IP:port):** vd `http://192.168.1.10:1234/v1` (LM Studio) hoặc `http://192.168.1.10:8080` (llama.cpp). Với LM Studio/Ollama cần có `/v1`; từ bản 1.0.1 nếu bạn chỉ nhập `IP:port` thì extension tự thêm `/v1`. Nếu server báo "Unexpected endpoint" trong log tức là thiếu `/v1`.
 - **ID / tên model:** LM Studio/llama.cpp để trống hoặc `local-model`; Ollama nhập đúng tên (vd `qwen3.5:9b`).
 - **Dùng JSON mode:** để **tắt** (llama.cpp/LM Studio thường không theo JSON mode).
 - **API key:** để trống (server local không cần).
@@ -41,7 +41,7 @@ Mở cài đặt extension:
 
 Giống bản nhiều nguồn: gửi **nguyên chương trong một lượt** để AI đủ ngữ cảnh và tự sửa ngắt dòng; lưu toàn chương theo truyện (bảng `edited_chapters`); bộ nhớ tên nhân vật/địa điểm/thuật ngữ theo truyện và **xuất/nhập dùng chung** giữa các truyện; **phong cách theo thể loại** (kiếm hiệp, ngôn tình, cung đấu, huyền huyễn…); **glossary dùng chung** mọi truyện; **tự chia nhỏ** chương khi model trả kết quả bị cắt (context nhỏ), chia đôi rồi biên tập từng nửa trên cùng server. Có chức năng **biên tập khoảng chương A–B**.
 
-Khác bản nhiều nguồn: chỉ một nguồn local, **không có DeepSeek và không fallback**. Lỗi kết nối server sẽ hiện trong Nhật ký (`Local Editor 1.0.0: server …`) thay vì tự dùng nguồn khác.
+Khác bản nhiều nguồn: chỉ một nguồn local, **không có DeepSeek và không fallback**. Lỗi kết nối server sẽ hiện trong Nhật ký (`Local Editor 1.0.1: server …`) thay vì tự dùng nguồn khác.
 
 ## Kiểm tra
 

@@ -145,7 +145,12 @@ function ceModelInfo(id) {
 function ceNormalizeUrl(url) {
     url = String(url || '').trim().replace(/\/+$/, '');
     if (!url) return '';
-    return /\/chat\/completions$/.test(url) ? url : url + '/chat/completions';
+    if (/\/chat\/completions$/.test(url)) return url;
+    // LM Studio/Ollama expect /v1/chat/completions. If the user typed only host:port (no path),
+    // insert /v1 so a missing /v1 doesn't hit LM Studio's "Unexpected endpoint" (which returns 200 + an error body).
+    var m = url.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\/]+(\/.*)?$/);
+    if (m && !m[1]) return url + '/v1/chat/completions';
+    return url + '/chat/completions';
 }
 
 // Timeout per request. A local model on CPU/GPU is slower than a cloud API; request_timeout (seconds) overrides.
@@ -311,11 +316,18 @@ function ceProviderRequest(prompt, text, ctx) {
             503:ctx.name + ' đang quá tải (thử lại).'};
         throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry, transient);
     }
-    var result, choice;
-    try { result = JSON.parse(response.text()); choice = result.choices[0]; }
-    catch (e2) { throw ceError(ctx.name + ' trả về dữ liệu không hợp lệ; chưa lưu chương.', true); }
+    var raw = '';
+    try { raw = String(response.text() || ''); } catch (eRaw) {}
+    var snippet = raw.replace(/\s+/g, ' ').trim().substring(0, 200);
+    var result;
+    try { result = JSON.parse(raw); }
+    catch (e2) { throw ceError(ctx.name + ' trả về không phải JSON (kiểm tra địa chỉ server có /v1 chưa): ' + snippet, true); }
+    // LM Studio returns 200 + {"error":…} for a wrong endpoint (missing /v1) or a bad model id — surface it instead of a generic message.
+    if (result && result.error) throw ceError(ctx.name + ' báo lỗi: ' + (typeof result.error === 'string' ? result.error : JSON.stringify(result.error)).substring(0, 200), true);
+    var choice = result && result.choices && result.choices[0];
+    if (!choice) throw ceError(ctx.name + ' trả về thiếu "choices" (kiểm tra địa chỉ server có /v1 chưa): ' + snippet, true);
     // finish_reason 'length' means the model ran out of output budget mid-chapter; flag it so ceChapterRequest can split and retry.
-    if (!choice || choice.finish_reason !== 'stop') throw ceError('Kết quả ' + ctx.name + ' chưa hoàn chỉnh hoặc bị cắt; chưa lưu chương.', true, false, choice && choice.finish_reason === 'length');
+    if (choice.finish_reason !== 'stop') throw ceError('Kết quả ' + ctx.name + ' chưa hoàn chỉnh hoặc bị cắt; chưa lưu chương.', true, false, choice.finish_reason === 'length');
     var content = choice.message ? String(choice.message.content || '') : '', edited, terms;
     if (ctx.jsonMode) {
         var data;
@@ -394,8 +406,8 @@ function ceEdit(value, options) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (cached !== null) { console.log('Local Editor 1.0.0: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
-    console.log('Local Editor 1.0.0: server ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+    if (cached !== null) { console.log('Local Editor 1.0.1: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Local Editor 1.0.1: server ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
