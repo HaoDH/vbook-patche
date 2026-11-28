@@ -9,6 +9,7 @@ function execute() {
             localDatabase.upsert('', CE_PROMPT_TABLE, style, CE_STYLES[style]);
     }
     var config = {
+        prepare_count:{title:'Số chương kế tiếp cần chuẩn bị',subtitle:'1–10, mặc định 3. Dùng trong hành động Chuẩn bị N chương kế tiếp; bắt đầu sau chương đang đọc, chỉ dùng chương đã tải. Không tự chạy nền.',default:'3',mode:'input',format:'number'},
         translate_model:{title:'Model dịch mặc định (nguồn ưu tiên)',subtitle:'Nguồn dùng cho cả trình đọc và biên tập khoảng A–B. Nhập ID: deepseek-flash, deepseek-v4-pro, gemini-flash-lite, gemini-flash, openrouter-free, groq-free, cloudflare-free, custom, lan-local. Để trống = Gemini Flash-Lite (cần Gemini key). Muốn ưu tiên free thì nhập gemini-flash-lite rồi nhập Gemini API key bên dưới.',default:'',mode:'input',format:'text'},
         api_key:{title:'DeepSeek API key',subtitle:'Dùng khi chọn model DeepSeek, và là nguồn dự phòng khi nguồn miễn phí hết hạn mức. Chỉ gọi api.deepseek.com. Không chia sẻ khóa API.',default:'',mode:'input',format:'text'},
         fallback_deepseek:{title:'Tự chuyển sang DeepSeek khi nguồn free hết hạn mức',subtitle:'Tắt mặc định. Khi bật cùng Cho phép nguồn có thể tính phí và có DeepSeek key: có thể dùng DeepSeek Flash nếu nguồn chính hết hạn mức/quá tải, thiếu cấu hình hoặc trả kết quả lỗi/bị cắt. Lỗi HTTP 401/402/403 báo trực tiếp. Mỗi lượt dự phòng có thể tính phí.',default:'false',mode:'toggle'},

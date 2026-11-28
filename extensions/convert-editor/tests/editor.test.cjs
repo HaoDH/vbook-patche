@@ -4,6 +4,21 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const root=path.join(__dirname,'..','src');
+test('prepare-next starts after native reading position, excludes sections and stops at book end',()=>{
+ const h=host({prepare_count:'3'});h.respond=input=>input;
+ const actions=h.run('action.js').data;assert.ok(actions.prepare_next);assert.match(actions.prepare_next.description,/2 chương/);assert.equal(h.calls.length,0);
+ h.position=0;assert.equal(h.run('prepare-next.js').code,0);assert.equal(h.calls.length,2);
+ h.position=4;assert.match(h.run('prepare-next.js').data,/cuối truyện/);assert.equal(h.calls.length,2);
+ h.position=99;assert.equal(h.run('prepare-next.js').code,1);assert.equal(h.calls.length,2);
+ assert.deepEqual(h.calls.map(x=>x.body.messages[1].content),['Đoạn hai.','Đoạn ba.']);
+ h.position=0;assert.equal(h.run('prepare-next.js').code,0);assert.equal(h.calls.length,2);
+});
+test('prepare-next validates count, reports missing local chapters and stops on request budget',()=>{
+ for(const count of ['0','-1','11','3.5','NaN']) {const h=host({prepare_count:count});assert.equal(h.run('prepare-next.js').code,1);assert.equal(h.calls.length,0);}
+ const missing=host({prepare_count:'2'});delete missing.chapters[2];assert.equal(missing.run('prepare-next.js').code,1);assert.equal(missing.calls.length,1);
+ const limited=host({prepare_count:'3',daily_request_limit:'1'});assert.equal(limited.run('prepare-next.js').code,1);assert.equal(limited.calls.length,1);
+ assert.match(limited.run('prepare-next.js').data,/Dừng sau 1/);assert.equal(limited.calls.length,1);
+});
 test('usage pagination counts older rows and malformed numeric usage remains unknown',()=>{
  const h=host({daily_request_limit:'501'});
  const day=new Date(),d=day.getFullYear()+'-'+('0'+(day.getMonth()+1)).slice(-2)+'-'+('0'+day.getDate()).slice(-2);
@@ -23,7 +38,7 @@ function host(settings={}) {
   const context=vm.createContext({JSON,Math,Date,String,Number,Array,Object,RegExp,parseInt,isNaN,
     Response:{success:data=>({code:0,data}),error:data=>({code:1,data})},
     localConfig:{getItem:k=>state.settings[k]??null},
-    localBook:{getInfo:()=>({id:state.book,lastReadChapterIndex:0}),getTableOfContent:()=>state.toc,
+    localBook:{getInfo:()=>({id:state.book,lastReadChapterIndex:state.position??0}),getTableOfContent:()=>state.toc,
       getChapterContent:p=>state.chapters[p]===undefined?null:{content:{raw:state.chapters[p]}}},
     localDatabase:{get:(b,t,k)=>state.rows.get(b+'|'+t+'|'+k)??null,
       count:(b,t)=>[...state.rows.keys()].filter(key=>key.startsWith(b+'|'+t+'|')).length,

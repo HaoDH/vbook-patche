@@ -459,8 +459,8 @@ function ceEdit(value, options, force) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (!force && cached !== null) { console.log('Editor 1.5.0: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
-    console.log('Editor 1.5.0: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+    if (!force && cached !== null) { console.log('Editor 1.5.1: dùng lại toàn chương đã lưu (' + options.providerCtx.label + ').'); return cached; }
+    console.log('Editor 1.5.1: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
     var result = ceChapterRequest(text, options);
     if (options.bookId) {
         var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
@@ -538,4 +538,12 @@ function ceReeditTarget(chapters) {
     else { var position=book && book.lastReadChapterIndex; for(var i=0;i<chapters.length;i++)if(position!==null && position!==undefined && Number(chapters[i].position)===Number(position)){index=i;break;} }
     if(index===undefined || index<0 || index>=chapters.length)throw new Error('Không xác định được chương hiện tại; nhập mục chương biên tập lại trong cấu hình.');
     return {item:chapters[index],number:index+1};
+}
+function ceNextRange(chapters) {
+    var count=ceConfig('prepare_count','3');
+    if(!/^(?:[1-9]|10)$/.test(count))throw new Error('Số chương chuẩn bị phải từ 1 đến 10.');
+    var current=ceBook(),position=current && current.lastReadChapterIndex,index=-1;
+    for(var i=0;i<chapters.length;i++)if(position!==null && position!==undefined && Number(chapters[i].position)===Number(position)){index=i;break;}
+    if(index<0)throw new Error('Chưa xác định được chương đang đọc. Mở một chương rồi thử lại.');
+    return {from:index+1,to:Math.min(chapters.length,index+1+Number(count))};
 }

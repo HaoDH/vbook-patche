@@ -1,3 +1,12 @@
+## Chuẩn bị các chương kế tiếp (1.5.1)
+
+1. Tải các chương gốc cần đọc trước trong vBook và mở chương hiện tại một lần để lưu vị trí.
+2. Trong cấu hình extension, đặt **Số chương kế tiếp cần chuẩn bị**: từ 1–10 (mặc định 3, có thể đặt 5).
+3. Mở hành động **Chuẩn bị N chương kế tiếp**, kiểm tra khoảng chương rồi bấm Bắt đầu.
+4. Kết quả dùng lại khi đọc với cùng model, văn phong và nội dung. Chạy lại sẽ bỏ qua chương có cache hợp lệ; chương chưa tải được báo riêng, không tự tải từ nguồn.
+
+Chạy lần lượt trong hành động đang mở; không tự chạy nền hoặc tự khởi động khi chuyển chương. Giới hạn token/lượt, chính sách nguồn trả phí và bộ nhớ tên của bản trước vẫn áp dụng. Giữ nguyên ZIP nguồn cố định để bảo toàn định danh. Không cần cài APK mới chỉ để dùng nút này.
+
 ## Kiểm soát lượt gọi và biên tập lại một chương
 
 Mặc định mới chọn Gemini Flash-Lite (cần Gemini key), tắt dự phòng DeepSeek và tắt **Cho phép nguồn có thể tính phí**. Bật tùy chọn này để dùng DeepSeek, endpoint tùy chỉnh hoặc OpenRouter ngoài router openrouter/free và model :free. Dự phòng DeepSeek phải bật riêng. Gemini/Groq/Cloudflare vẫn phụ thuộc gói tài khoản nhà cung cấp; extension không bảo đảm hóa đơn bằng 0.
@@ -8,22 +17,22 @@ Hành động **Thống kê token / chi phí AI** hiển thị từng ngày/ngu�
 
 Để biên tập lại đúng một chương, nhập **Mục chương biên tập lại** theo thứ tự mục lục từ 1 như A–B; để trống dùng vị trí chương đọc gần nhất. Xem tên và số mục trong hành động **Biên tập lại một chương** trước khi chạy. Lượt này bỏ qua cache của đúng nội dung/mẫu biên tập hiện tại và chỉ thay cache sau kết quả hợp lệ. Bản gốc, bộ nhớ tên và cache chương khác giữ nguyên. Nếu lỗi, cache hợp lệ cũ vẫn còn. Sau thành công tải lại chương trong trình đọc để xem bản mới.
 
-# DeepSeek – Biên tập truyện convert 1.5.0
+# DeepSeek – Biên tập truyện convert 1.5.1
 
 Biên tập truyện **đã convert sang tiếng Việt (QT/Hán Việt)** thành tiếng Việt tự nhiên. Bản 1.3.0 gửi **nguyên chương trong một yêu cầu** để AI có đủ ngữ cảnh và tự sửa xuống dòng, như khi dán toàn văn lên web. Không chia nhóm đoạn, không gắn ID, không buộc số đoạn kết quả bằng bản gốc.
 
 ## Cập nhật trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **17**, tương ứng **1.5.0**. Không gỡ extension để cập nhật.
+2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **18**, tương ứng **1.5.1**. Không gỡ extension để cập nhật.
 3. Mở cài đặt extension, giữ/nhập DeepSeek API key. Trong cài đặt dịch của truyện chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**.
    - **Muốn ưu tiên nguồn miễn phí (vd Gemini):** ở ô **Model dịch mặc định (nguồn ưu tiên)** nhập `gemini-flash-lite`, rồi dán **Gemini API key** vào ô Gemini. Để trống ô này thì mặc định vẫn là DeepSeek Flash (trả phí).
-4. Tải lại chương. Nhật ký mới có dòng **Editor 1.5.0: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
+4. Tải lại chương. Nhật ký mới có dòng **Editor 1.5.1: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
 
 Đường dẫn ZIP trong nguồn giữ cố định để các lần cập nhật dùng cùng định danh:
 https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
-Nếu cần ZIP thủ công: `vbook-convert-editor-1.5.0.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
+Nếu cần ZIP thủ công: `vbook-convert-editor-1.5.1.zip`. Cài từ nguồn cố định là cách nên dùng để cập nhật về sau. Bản ZIP/đường dẫn cũ có thể là định danh riêng; cấu hình và bộ nhớ không tự chuyển giữa hai định danh. Giữ nguyên nguồn hiện tại nếu đã dùng đường dẫn cố định.
 
 ## Cách biên tập nguyên chương
 
@@ -46,7 +55,7 @@ AI có thể sửa sai hoặc bỏ ý dù phản hồi kết thúc bình thườ
 
 Nếu dừng ở giữa khoảng, chương đã lưu vẫn giữ và được dùng lại khi chạy tiếp. Chương đang lỗi không có kết quả hoàn chỉnh để lưu. Không có bộ lập lịch nền hoặc tự biên tập các chương tiếp theo khi chỉ đọc một chương.
 
-**Model dùng cho A–B (1.4.6):** vBook chỉ truyền model bạn chọn vào lúc đọc chương, không truyền cho chức năng A–B, nên trước đây A–B mặc định về DeepSeek. Từ 1.4.6, A–B **tự theo model bạn dùng gần nhất ở trình đọc** (mở một chương bằng model mong muốn một lần là A–B nhớ theo). Muốn ép riêng một model cho A–B mà không cần mở trình đọc, điền ID vào ô **Model cho biên tập khoảng A–B** (vd `lan-local`). Mở Nhật ký để xác nhận: dòng `Editor 1.5.0: nguồn …` cho biết A–B đang dùng nguồn nào.
+**Model dùng cho A–B (1.4.6):** vBook chỉ truyền model bạn chọn vào lúc đọc chương, không truyền cho chức năng A–B, nên trước đây A–B mặc định về DeepSeek. Từ 1.4.6, A–B **tự theo model bạn dùng gần nhất ở trình đọc** (mở một chương bằng model mong muốn một lần là A–B nhớ theo). Muốn ép riêng một model cho A–B mà không cần mở trình đọc, điền ID vào ô **Model cho biên tập khoảng A–B** (vd `lan-local`). Mở Nhật ký để xác nhận: dòng `Editor 1.5.1: nguồn …` cho biết A–B đang dùng nguồn nào.
 
 ## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.3)
 
@@ -74,16 +83,16 @@ Các con số hạn mức lấy từ trang tổng hợp bên thứ ba (tháng 9�
 
 **Thử lại trước khi chuyển nguồn:** nguồn miễn phí hay báo tạm quá tải (ví dụ Gemini trả HTTP 503 “high demand”). Extension thử lại chính nguồn đó tối đa 3 lần trước khi nghĩ tới DeepSeek, nên lỗi 503 chốc lát không còn làm nó âm thầm nhảy sang DeepSeek.
 
-**Tự chuyển về DeepSeek:** mặc định tắt ở ô *“Tự chuyển sang DeepSeek khi nguồn free hết hạn mức”*; cần bật cả **Cho phép nguồn có thể tính phí**. **Từ 1.5.0, chỉ khi nguồn miễn phí thật sự hết hạn mức (HTTP 429) hoặc vẫn quá tải sau khi thử lại (5xx)** extension mới dùng **DeepSeek Flash** cho đúng chương đó (nếu đã nhập DeepSeek API key; lượt đó tính phí DeepSeek). **Lỗi sai/thiếu API key (401/403) nay KHÔNG còn âm thầm chuyển sang DeepSeek** — extension báo lỗi rõ (“API key … không hợp lệ”) để bạn sửa key, tránh bị tính phí DeepSeek oan. Không bao giờ gọi lặp DeepSeek→DeepSeek. Tắt ô này nếu chỉ muốn dùng nguồn miễn phí và chấp nhận báo lỗi khi hết hạn mức.
+**Tự chuyển về DeepSeek:** mặc định tắt ở ô *“Tự chuyển sang DeepSeek khi nguồn free hết hạn mức”*; cần bật cả **Cho phép nguồn có thể tính phí**. **Từ 1.5.1, chỉ khi nguồn miễn phí thật sự hết hạn mức (HTTP 429) hoặc vẫn quá tải sau khi thử lại (5xx)** extension mới dùng **DeepSeek Flash** cho đúng chương đó (nếu đã nhập DeepSeek API key; lượt đó tính phí DeepSeek). **Lỗi sai/thiếu API key (401/403) nay KHÔNG còn âm thầm chuyển sang DeepSeek** — extension báo lỗi rõ (“API key … không hợp lệ”) để bạn sửa key, tránh bị tính phí DeepSeek oan. Không bao giờ gọi lặp DeepSeek→DeepSeek. Tắt ô này nếu chỉ muốn dùng nguồn miễn phí và chấp nhận báo lỗi khi hết hạn mức.
 
 **Cache theo nguồn:** chương biên tập bằng nguồn/model nào thì lưu riêng theo nguồn đó. Đổi sang model khác sẽ biên tập lại (có thể tốn hạn mức/phí); đổi về đúng model cũ thì dùng lại bản đã lưu.
 
-**Vì sao vẫn thấy gọi DeepSeek khi đã chọn Gemini?** Hai nguyên nhân thường gặp, đã xử lý ở 1.5.0:
+**Vì sao vẫn thấy gọi DeepSeek khi đã chọn Gemini?** Hai nguyên nhân thường gặp, đã xử lý ở 1.5.1:
 
 1. **Chưa đặt nguồn ưu tiên.** vBook không phải lúc nào cũng truyền model bạn chọn vào trình đọc, nên nếu ô **Model dịch mặc định (nguồn ưu tiên)** để trống thì mặc định rơi về DeepSeek Flash. Khắc phục: nhập `gemini-flash-lite` vào ô đó.
-2. **Thiếu/sai Gemini API key.** Trước đây lỗi key (401/403) khiến extension âm thầm chuyển sang DeepSeek, nên bạn thấy DeepSeek chạy dù đã chọn Gemini. Từ 1.5.0 lỗi key sẽ **báo rõ** thay vì tự tính phí DeepSeek — hãy dán đúng Gemini key vào ô **Gemini API key**.
+2. **Thiếu/sai Gemini API key.** Trước đây lỗi key (401/403) khiến extension âm thầm chuyển sang DeepSeek, nên bạn thấy DeepSeek chạy dù đã chọn Gemini. Từ 1.5.1 lỗi key sẽ **báo rõ** thay vì tự tính phí DeepSeek — hãy dán đúng Gemini key vào ô **Gemini API key**.
 
-Mở **Nhật ký** của chương để xác nhận: dòng `Editor 1.5.0: nguồn <tên nguồn> [<model>]…` cho biết nguồn đang dùng. `gemini-flash` (khác `gemini-flash-lite`) có hạn mức rất ít/ngày nên hay 429; nên ưu tiên **gemini-flash-lite** (hạn mức tùy dự án/model).
+Mở **Nhật ký** của chương để xác nhận: dòng `Editor 1.5.1: nguồn <tên nguồn> [<model>]…` cho biết nguồn đang dùng. `gemini-flash` (khác `gemini-flash-lite`) có hạn mức rất ít/ngày nên hay 429; nên ưu tiên **gemini-flash-lite** (hạn mức tùy dự án/model).
 
 ## Prompt và bộ nhớ tên
 
@@ -150,6 +159,6 @@ Không phải sản phẩm chính thức của vBook hoặc DeepSeek.
 
 ## APK AI Controls và nguồn cập nhật
 
-Bản 1.5.0 thêm đích **Tiếng Việt – biên tập (APK AI Controls)** (vi), dùng với APK AI Controls 1.3.1. Đích biên tập cũ qaa vẫn tương thích APK khác. Chỉ sửa đích nếu muốn dùng cổng mới; tải lại chương sau khi đổi.
+Bản 1.5.1 thêm đích **Tiếng Việt – biên tập (APK AI Controls)** (vi), dùng với APK AI Controls 1.3.1. Đích biên tập cũ qaa vẫn tương thích APK khác. Chỉ sửa đích nếu muốn dùng cổng mới; tải lại chương sau khi đổi.
 
-Kho GitHub hiện riêng tư: nguồn raw không có xác thực sẽ không tải/cập nhật được trong vBook. Release cần đăng nhập GitHub để tải ZIP thủ công. Không gỡ extension để thử sửa lỗi tải; giữ dữ liệu và định danh nguồn hiện tại.
+Kho GitHub đã công khai. Trong vBook, làm mới nguồn HaoDH rồi cập nhật extension lên metadata 18 (1.5.1) từ đường dẫn cố định hiện tại. Không gỡ extension để cập nhật; giữ cấu hình và bộ nhớ.
