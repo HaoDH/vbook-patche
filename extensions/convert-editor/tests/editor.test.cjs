@@ -570,3 +570,5 @@ test('AI7 hides only the redundant re-edit action and older hosts reject native 
  assert.equal(h.calls[0].body.messages[1].content,'Tu vi từ nguyên anh trung kỳ.');
  assert.equal(h.run('translate.js',input,'vi','qaa','chapterContent').data,first.data);assert.equal(h.calls.length,1);
  });
+
+test('target picker offers one Vietnamese editing choice; legacy vi still executes',()=>{const h=host();const targets=h.run('language.js').data.filter(x=>x.type==='to');assert.equal(targets.length,1);assert.equal(targets[0].id,'qaa');assert.equal(h.run('translate.js','Một chương.','vi','vi','chapterContent').code,0);});

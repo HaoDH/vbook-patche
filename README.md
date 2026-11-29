@@ -1,14 +1,16 @@
 # HaoDH vBook Patches
 
-**APK ARM64 mới:** [vBook1.3.1 AI Controls8](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.1-ai.10) — sửa loading khi mở chương đã tải dịch, giữ dữ liệu và chứng chỉ cũ. [Chi tiết](docs/apk-builds/vbook-1.3.1-ai-controls-10.md).
+**APK ARM64 mới:** [vBook 1.3.2 AI Controls11](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.2-ai.11) — cài đè cùng khóa ký; giữ các chức năng AI10. [Chi tiết](docs/apk-builds/vbook-1.3.2-ai-controls-11.md).
 
 Custom Morphe patches for the authorized local vBook 1.2.5, 1.2.6, 1.2.7 and 1.2.9 test builds (`com.vbook.android`, original version codes 27, 28, 29 and 31).
 
 **Android device behavior has not yet been verified end to end through Morphe. Use only published release artifacts whose build completed successfully.**
 
-**Morphe mới:** v1.4.0 có thêm **Native reader AI** cho APK gốc 1.3.1 ARM64/code33. Đã vá và đối chiếu bằng patcher thật trên máy tính; chưa thử Manager trên điện thoại.
+**Morphe mới:** v1.5.0 hỗ trợ riêng APK gốc vBook1.3.2 ARM64/code34; giữ bản vá1.3.1 và các bản cũ.
 
 ## Included patches
+
+- **Native reader AI (vBook 1.3.2)**: AI11 for the stock ARM64 APK, versionCode34.
 
 - **Native reader AI**: AI7 chapter actions, queue/reader improvements and native saved translations; only stock 1.3.1 ARM64 APK.
 - **Local Premium state**: sets device-side Premium state for guest and signed-in flows.
