@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/HaoDH/vbook-patche/compare/v1.4.3...v1.5.0) (2026-11-29)
+
+### ✨ New Features
+
+* support vBook 1.3.2 ARM64 with AI11 and one editing target ([e672afb](https://github.com/HaoDH/vbook-patche/commit/e672afbbbaf5299c85716cbd04a20f0f2444c063))
+
 ## [1.4.3](https://github.com/HaoDH/vbook-patche/compare/v1.4.2...v1.4.3) (2026-11-29)
 
 ### 🐛 Bug Fixes
