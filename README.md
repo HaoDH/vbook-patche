@@ -45,7 +45,7 @@ No APKs, user data, account tokens or signing keys are included. This is an inde
 ## Available patches
 
 <!-- PATCHES_START -->
-> **[v1.4.0](https://github.com/HaoDH/vbook-patche/releases/tag/v1.4.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;3 patches total
+> **[v1.4.1](https://github.com/HaoDH/vbook-patche/releases/tag/v1.4.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;3 patches total
 <details open>
 <summary>📦 vBook&nbsp;&nbsp;•&nbsp;&nbsp;3 patches</summary>
 <br>
@@ -54,14 +54,14 @@ No APKs, user data, account tokens or signing keys are included. This is an inde
 
 **🎯 Supported versions:**
 
-| 1.3.1 (AI, ARM64 APK) | 1.2.9 | 1.2.7 | 1.2.6 | 1.2.5 |
-| :---: | :---: | :---: | :---: | :---: |
+| 1.2.9 | 1.2.7 | 1.2.6 | 1.2.5 |
+| :---: | :---: | :---: | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| Native reader AI | AI7 reader/menu and saved translations; only stock 1.3.1 ARM64 APK/code33. | |
 | [Local Premium state](#local-premium-state) | Enable device-side Premium state for the authorized vBook 1.2.5, 1.2.6, 1.2.7 and 1.2.9 test builds. Server entitlements are unchanged. |  |
 | [Local installer test](#local-installer-test) | Skip the Play installer gate in an authorized local test build. Does not change server integrity checks. |  |
+| [Native reader AI](#native-reader-ai) | Reader AI actions and user-configured providers. Stock vBook 1.3.1 (33), ARM64 only. |  |
 
 </details>
 

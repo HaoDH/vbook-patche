@@ -1,3 +1,9 @@
+## [1.4.1](https://github.com/HaoDH/vbook-patche/compare/v1.4.0...v1.4.1) (2026-11-29)
+
+### 🐛 Bug Fixes
+
+* restore native downloaded chapter loading and SQL callback ([62fe4ac](https://github.com/HaoDH/vbook-patche/commit/62fe4acb3edc3f196a4327df61bb7a76ac7f41ea))
+
 ## [1.3.2](https://github.com/HaoDH/vbook-patche/compare/v1.3.1...v1.3.2) (2026-11-29)
 
 ### 🐛 Bug Fixes
