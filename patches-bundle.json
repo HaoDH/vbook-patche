@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T13:11:10",
-  "description": "## [1.4.2](https://github.com/HaoDH/vbook-patche/compare/v1.4.1...v1.4.2) (2026-11-29)\n\n### 🐛 Bug Fixes\n\n* open ready chapter previews and preserve original chapter titles ([2842813](https://github.com/HaoDH/vbook-patche/commit/2842813261b17d9ef732683defda8e5e20f9e254))",
-  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.4.2/patches-1.4.2.mpp",
+  "created_at": "2026-11-29T14:30:43",
+  "description": "## [1.4.3](https://github.com/HaoDH/vbook-patche/compare/v1.4.2...v1.4.3) (2026-11-29)\n\n### 🐛 Bug Fixes\n\n* restore saved AI chapters directly and repair proven corrupted titles ([69c8e0a](https://github.com/HaoDH/vbook-patche/commit/69c8e0ad6eeab5f52748832893c082e3ee758f27))",
+  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.4.3/patches-1.4.3.mpp",
   "signature_download_url": "",
-  "version": "1.4.2"
+  "version": "1.4.3"
 }

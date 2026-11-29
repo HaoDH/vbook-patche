@@ -1,3 +1,9 @@
+## [1.4.3](https://github.com/HaoDH/vbook-patche/compare/v1.4.2...v1.4.3) (2026-11-29)
+
+### 🐛 Bug Fixes
+
+* restore saved AI chapters directly and repair proven corrupted titles ([69c8e0a](https://github.com/HaoDH/vbook-patche/commit/69c8e0ad6eeab5f52748832893c082e3ee758f27))
+
 ## [1.4.2](https://github.com/HaoDH/vbook-patche/compare/v1.4.1...v1.4.2) (2026-11-29)
 
 ### 🐛 Bug Fixes
