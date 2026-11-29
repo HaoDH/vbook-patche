@@ -1,4 +1,4 @@
-# Cập nhật 1.0.3
+# Cập nhật 1.0.4
 
 Đã bỏ biên tập khoảng A–B; dùng tải chương theo mô hình dịch của vBook. Giữ nguyên định danh, khóa đã lưu và cache. Chỉ hiện cấu hình của nguồn AI đang chọn; bật mục nâng cao để chỉnh prompt/bộ nhớ và giới hạn nếu có.
 
@@ -11,7 +11,7 @@ Bản **chỉ chạy local** của extension biên tập truyện convert: dùng
 ## Cập nhật / cài trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cài **Local AI – Biên tập truyện convert** (metadata version **4**).
+2. Cài **Local AI – Biên tập truyện convert** (metadata version **5**).
 3. Trong cài đặt dịch của truyện: nguồn **Việt convert (QT/Hán Việt)**, đích **Tiếng Việt – biên tập**, model **Local (PC qua LAN)**.
 
 Đường dẫn ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor-local.zip

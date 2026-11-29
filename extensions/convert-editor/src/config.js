@@ -15,7 +15,7 @@ function execute() {
         allow_paid:{title:'Cho phép nguồn có thể tính phí',subtitle:'Tắt mặc định: chặn DeepSeek, tùy chỉnh và OpenRouter không có đuôi :free. Dự phòng cần bật riêng. Gemini/Groq/Cloudflare phụ thuộc gói tài khoản của bạn; không bảo đảm hóa đơn 0.',default:'false',mode:'toggle'},
         daily_request_limit:{title:'Giới hạn lượt gọi AI mỗi ngày trên máy',subtitle:'0 = không giới hạn. Tính cả thử lại/chia nhỏ/dự phòng, không tính cache. Ngày theo đồng hồ máy. Gọi đồng thời có thể vượt; không phải hạn mức hóa đơn.',default:'0',mode:'input',format:'number'},
         daily_token_limit:{title:'Giới hạn token đã báo mỗi ngày trên máy',subtitle:'0 = không giới hạn. Kiểm tra trước mỗi lượt; một lượt có thể vượt số còn lại. Thiếu usage sẽ dừng lượt tiếp khi bật giới hạn. Không phải hạn mức hóa đơn.',default:'0',mode:'input',format:'number'},
-        reedit_chapter:{title:'Mục chương biên tập lại',subtitle:'Số thứ tự mục lục từ 1 như A–B; để trống dùng chương hiện tại. Xem tên chương trong hành động trước khi chạy. Giữ cache cũ đến khi thành công.',default:'',mode:'input',format:'number'},
+        reedit_chapter:{title:'Mục chương biên tập lại',subtitle:'Số thứ tự mục lục từ 1; để trống dùng chương hiện tại. Xem tên chương trong hành động trước khi chạy. Giữ cache cũ đến khi thành công.',default:'',mode:'input',format:'number'},
         auto_split:{title:'Tự chia nhỏ khi chương bị cắt',subtitle:'Khi model trả kết quả bị cắt vì chương quá dài, tự chia đôi chương và biên tập từng nửa rồi ghép lại, thay vì phải chuyển sang DeepSeek. Giữ nguyên nguồn đang dùng.',default:'true',mode:'toggle'},
         gemini_api_key:{title:'Gemini API key (miễn phí)',subtitle:'Lấy tại aistudio.google.com/apikey. Dùng khi chọn model Gemini. Lưu ý: dữ liệu bản free có thể được Google dùng để huấn luyện.',default:'',mode:'input',format:'text'},
         openrouter_api_key:{title:'OpenRouter API key',subtitle:'Lấy tại openrouter.ai/keys. Dùng khi chọn model OpenRouter.',default:'',mode:'input',format:'text'},
@@ -49,7 +49,7 @@ function execute() {
         config.ce_terms = {title:'Bộ nhớ thuật ngữ / tổ chức',subtitle:'Cảnh giới, công pháp, tông môn… Key: tên gốc; value: cách viết muốn dùng.',mode:'database'};
         config['memory_revision_' + id] = {title:'Phiên bản bộ nhớ của truyện',subtitle:'Mặc định 1. Sau khi sửa tên thủ công, tăng số này nếu muốn biên tập lại cả các đoạn đã lưu; có thể tốn API. Sau đó tải lại chương.',default:'1',mode:'input',format:'number'};
     }
-    config.ce_advanced = {title:'Hiện cài đặt nâng cao',subtitle:'Chọn model trong menu AI của trình đọc. Các mục nâng cao được ẩn để cấu hình gọn hơn.',default:'false',mode:'toggle'};
+    config.ce_advanced = {title:'Hiện cài đặt nâng cao',subtitle:'Đang cấu hình: '+ceModelInfo(ceDefaultModel()).name+'. Đổi model trong cài đặt dịch của vBook, rồi mở lại cấu hình extension.',default:'false',mode:'toggle'};
     if (ceNativeQueueControls()) delete config.prepare_count;
     var provider = ceModelInfo(ceDefaultModel()).provider;
     var providerFields = {

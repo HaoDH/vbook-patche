@@ -530,3 +530,12 @@ test('native queue capability hides duplicated prepare UI only on validated host
   const h=host({__native_ai_controls_version:cap});assert.ok(h.run('config.js').data.prepare_count);assert.ok(h.run('action.js').data.prepare_next);
  }
 });
+
+test('settings identify the selected native model without exposing credentials or A–B controls',()=>{
+ const h=host({__native_translate_model:'lan-local',lan_api_key:'dummy-secret',__native_ai_controls_version:'6'});
+ const cfg=h.run('config.js').data;
+ assert.match(cfg.ce_advanced.subtitle,/PC local/);
+ assert.ok(!JSON.stringify(cfg).includes('dummy-secret'));
+ assert.ok(!JSON.stringify(cfg).includes('A–B'));
+ assert.equal(cfg.prepare_count,undefined);
+});

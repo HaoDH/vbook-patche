@@ -217,7 +217,7 @@ function ceModelById(id) {
     return null;
 }
 
-// Remember the model the reader actually used so the A–B batch action (which gets no model argument) can follow it.
+// Remember the reader model for compatibility with older hosts.
 function ceRememberModel(id) {
     try { localDatabase.upsert('', 'ce_runtime', 'active_model', id); } catch (e) {}
 }

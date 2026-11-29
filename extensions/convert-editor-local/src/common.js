@@ -190,7 +190,7 @@ function ceStylePrompt(style) {
 function ceSettings(model, style) {
     var book = ceBook();
     var id = book && book.id ? String(book.id) : '';
-    // Only one source in the local build, so reader and A–B batch always use it.
+    // The local build always uses its single local provider.
     model = 'local';
     style = style || ceConfig('translate_style', 'natural');
     if (!Object.prototype.hasOwnProperty.call(CE_STYLES, style) && !localDatabase.get('', CE_PROMPT_TABLE, style)) style = 'natural';
