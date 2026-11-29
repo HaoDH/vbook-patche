@@ -1,6 +1,6 @@
 # HaoDH vBook Patches
 
-**APK ARM64 mới:** [vBook1.3.1 AI Controls8](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.1-ai.8) — sửa loading khi mở chương đã tải dịch, giữ dữ liệu và chứng chỉ cũ. [Chi tiết](docs/apk-builds/vbook-1.3.1-ai-controls-8.md).
+**APK ARM64 mới:** [vBook1.3.1 AI Controls8](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.1-ai.9) — sửa loading khi mở chương đã tải dịch, giữ dữ liệu và chứng chỉ cũ. [Chi tiết](docs/apk-builds/vbook-1.3.1-ai-controls-9.md).
 
 Custom Morphe patches for the authorized local vBook 1.2.5, 1.2.6, 1.2.7 and 1.2.9 test builds (`com.vbook.android`, original version codes 27, 28, 29 and 31).
 

@@ -470,17 +470,33 @@ function ceAcquire(options, text) {
     return token;
 }
 
+function ceChapterHeading(text) {
+    var line = String(text || '').split('\n')[0].trim();
+    return /^(?:chương|chapter|hồi|quyển)\s+(?:\d+|[IVXLCDM]+)(?:\s|[:.：–—-]|$)/i.test(line) ? line : '';
+}
+function ceKeepHeading(source, edited) {
+    var heading = ceChapterHeading(source);
+    if (!heading) return edited;
+    var text = String(edited || '').trim();
+    if (ceChapterHeading(text)) text = text.slice(text.indexOf('\n') < 0 ? text.length : text.indexOf('\n') + 1).trim();
+    return heading + (text ? '\n\n' + text : '');
+}
+
 function ceEdit(value, options, force) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (!force && cached !== null) return cached;
+    if (!force && cached !== null) return ceKeepHeading(text, cached);
     var token = ceAcquire(options, text);
     try {
         cached = ceCached(text, options);
-        if (!force && cached !== null) return cached;
+        if (!force && cached !== null) return ceKeepHeading(text, cached);
         console.log('Editor 1.6.0: nguồn ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
-        var result = ceChapterRequest(text, options);
+        var heading = ceChapterHeading(text);
+        var body = heading ? text.slice(text.indexOf("\n") < 0 ? text.length : text.indexOf("\n") + 1).trim() : text;
+        if (!body) return text;
+        var result = ceChapterRequest(body, options);
+        result.text = ceKeepHeading(text, result.text);
         if (options.bookId) {
             var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
                 JSON.stringify({source:text,signature:options.signature,text:result.text}));

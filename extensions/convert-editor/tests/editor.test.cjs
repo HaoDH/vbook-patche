@@ -561,3 +561,12 @@ test('AI7 hides only the redundant re-edit action and older hosts reject native 
  assert.equal(h.run('action.js').data.reedit,undefined);assert.equal(h.run('config.js').data.reedit_chapter,undefined);assert.equal(h.settings.reedit_chapter,'9');
  for(const cap of ['','6','7junk']){const old=host({__native_ai_controls_version:cap});assert.equal(old.run('translate.js','Text.','vi','qaa','haodhReedit').code,1);assert.equal(old.calls.length,0);}
 });
+
+ test('original chapter heading is excluded from AI and retained on save and cache hits',()=>{
+ const h=host();h.reply='Văn đã biên tập.';
+ const input='Chương 6: Luyện đan (2)\n\nTu vi từ nguyên anh trung kỳ.';
+ const first=h.run('translate.js',input,'vi','qaa','chapterContent');
+ assert.equal(first.code,0);assert.equal(first.data,'Chương 6: Luyện đan (2)\n\nVăn đã biên tập.');
+ assert.equal(h.calls[0].body.messages[1].content,'Tu vi từ nguyên anh trung kỳ.');
+ assert.equal(h.run('translate.js',input,'vi','qaa','chapterContent').data,first.data);assert.equal(h.calls.length,1);
+ });

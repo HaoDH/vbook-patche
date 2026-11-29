@@ -196,3 +196,12 @@ test('AI7 Local commands never invoke cloud and force edit reuses native model/s
  assert.equal(h.run('translate.js','Chương local.','vi','qaa','haodhReedit','local','wuxia').code,0);assert.equal(h.calls.length,1);
  assert.ok(!/deepseek|googleapis|openrouter/.test(h.calls[0].url));
 });
+
+ test('original chapter heading is excluded from AI and retained on save and cache hits',()=>{
+ const h=host();h.reply='Văn đã biên tập.';
+ const input='Chương 6: Luyện đan (2)\n\nTu vi từ nguyên anh trung kỳ.';
+ const first=h.run('translate.js',input,'vi','qaa','chapterContent');
+ assert.equal(first.code,0);assert.equal(first.data,'Chương 6: Luyện đan (2)\n\nVăn đã biên tập.');
+ assert.equal(h.calls[0].body.messages[1].content,'Tu vi từ nguyên anh trung kỳ.');
+ assert.equal(h.run('translate.js',input,'vi','qaa','chapterContent').data,first.data);assert.equal(h.calls.length,1);
+ });
