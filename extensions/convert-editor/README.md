@@ -1,3 +1,7 @@
+# Cập nhật 1.6.1
+
+Đã bỏ biên tập khoảng A–B; dùng tải chương theo mô hình dịch của vBook. Giữ nguyên định danh, khóa đã lưu và cache. Chỉ hiện cấu hình của nguồn AI đang chọn; bật mục nâng cao để chỉnh prompt/bộ nhớ và giới hạn nếu có.
+
 ## Chuẩn bị các chương kế tiếp (1.6.0)
 
 1. Tải các chương gốc cần đọc trước trong vBook và mở chương hiện tại một lần để lưu vị trí.
@@ -15,7 +19,7 @@ Trong cấu hình, đặt giới hạn lượt gọi/token mỗi ngày trên má
 
 Hành động **Thống kê token / chi phí AI** hiển thị từng ngày/nguồn, tổng mọi truyện và truyện đang mở. Chỉ ghi token và chi phí do API trả về; thiếu dữ liệu luôn được đánh dấu chưa rõ. Không lưu khóa, endpoint, prompt hoặc nội dung chương trong thống kê. Chi phí chỉ hiển thị khi API trả usage.cost; không ước lượng từ bảng giá.
 
-Để biên tập lại đúng một chương, nhập **Mục chương biên tập lại** theo thứ tự mục lục từ 1 như A–B; để trống dùng vị trí chương đọc gần nhất. Xem tên và số mục trong hành động **Biên tập lại một chương** trước khi chạy. Lượt này bỏ qua cache của đúng nội dung/mẫu biên tập hiện tại và chỉ thay cache sau kết quả hợp lệ. Bản gốc, bộ nhớ tên và cache chương khác giữ nguyên. Nếu lỗi, cache hợp lệ cũ vẫn còn. Sau thành công tải lại chương trong trình đọc để xem bản mới.
+Để biên tập lại đúng một chương, nhập **Mục chương biên tập lại** theo thứ tự mục lục từ 1; để trống dùng vị trí chương đọc gần nhất. Xem tên và số mục trong hành động **Biên tập lại một chương** trước khi chạy. Lượt này bỏ qua cache của đúng nội dung/mẫu biên tập hiện tại và chỉ thay cache sau kết quả hợp lệ. Bản gốc, bộ nhớ tên và cache chương khác giữ nguyên. Nếu lỗi, cache hợp lệ cũ vẫn còn. Sau thành công tải lại chương trong trình đọc để xem bản mới.
 
 # DeepSeek – Biên tập truyện convert 1.6.0
 
@@ -24,9 +28,9 @@ Biên tập truyện **đã convert sang tiếng Việt (QT/Hán Việt)** thàn
 ## Cập nhật trong vBook
 
 1. Thêm hoặc làm mới nguồn: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json
-2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **18**, tương ứng **1.6.0**. Không gỡ extension để cập nhật.
+2. Cập nhật **DeepSeek – Biên tập truyện convert** lên metadata version **20**, tương ứng **1.6.1**. Không gỡ extension để cập nhật.
 3. Mở cài đặt extension, giữ/nhập DeepSeek API key. Trong cài đặt dịch của truyện chọn nguồn **Việt convert (QT/Hán Việt)** và đích **Tiếng Việt – biên tập**.
-   - **Muốn ưu tiên nguồn miễn phí (vd Gemini):** ở ô **Model dịch mặc định (nguồn ưu tiên)** nhập `gemini-flash-lite`, rồi dán **Gemini API key** vào ô Gemini. Để trống ô này thì mặc định vẫn là DeepSeek Flash (trả phí).
+   - Chọn model trong phần cài đặt dịch của vBook, sau đó mở cấu hình extension để nhập khóa của nguồn đó.
 4. Tải lại chương. Nhật ký mới có dòng **Editor 1.6.0: nguồn … [model]; gửi nguyên chương … ký tự** hoặc dùng lại toàn chương đã lưu.
 
 Đường dẫn ZIP trong nguồn giữ cố định để các lần cập nhật dùng cùng định danh:
@@ -45,17 +49,9 @@ Nếu cần ZIP thủ công: `vbook-convert-editor-1.6.0.zip`. Cài từ nguồn
 
 AI có thể sửa sai hoặc bỏ ý dù phản hồi kết thúc bình thường; đây không phải phép kiểm chứng đầy đủ nội dung. Extension từ chối JSON sai, kết quả rỗng, phản hồi bị cắt và kết quả ngắn bất thường dưới 20% độ dài đầu vào với chương từ 1.000 ký tự. Không còn kiểm tra bằng số đoạn.
 
-## Biên tập riêng khoảng A–B
+## Biên tập nhiều chương
 
-1. Tải/lưu nội dung các chương trên máy trước. Extension không tự tải chương qua mạng.
-2. Mở cài đặt extension **từ truyện**, đặt **Từ mục chương A** và **Đến mục chương B**.
-3. A/B là thứ tự mục lục sau khi loại tiêu đề nhóm, bắt đầu từ 1, bao gồm cả hai đầu; không lấy số trong tên chương.
-4. Chọn **Biên tập khoảng chương A–B**, kiểm tra tên chương đầu/cuối rồi bấm Bắt đầu.
-5. Mỗi chương được gửi riêng nguyên chương. Sau khi thành công, mở chương bằng cùng extension/model/văn phong để đọc bản đã lưu.
-
-Nếu dừng ở giữa khoảng, chương đã lưu vẫn giữ và được dùng lại khi chạy tiếp. Chương đang lỗi không có kết quả hoàn chỉnh để lưu. Không có bộ lập lịch nền hoặc tự biên tập các chương tiếp theo khi chỉ đọc một chương.
-
-**Model dùng cho A–B (1.4.6):** vBook chỉ truyền model bạn chọn vào lúc đọc chương, không truyền cho chức năng A–B, nên trước đây A–B mặc định về DeepSeek. Từ 1.4.6, A–B **tự theo model bạn dùng gần nhất ở trình đọc** (mở một chương bằng model mong muốn một lần là A–B nhớ theo). Muốn ép riêng một model cho A–B mà không cần mở trình đọc, điền ID vào ô **Model cho biên tập khoảng A–B** (vd `lan-local`). Mở Nhật ký để xác nhận: dòng `Editor 1.6.0: nguồn …` cho biết A–B đang dùng nguồn nào.
+Dùng chức năng tải chương của vBook và chọn mô hình dịch mong muốn. Extension không còn hành động biên tập A–B riêng.
 
 ## Nhiều nguồn AI để tối ưu chi phí (mới ở 1.4.3)
 
@@ -137,7 +133,7 @@ Có thể tắt tự học hoặc tắt dùng bộ nhớ. Tự học không làm
 - Bản gốc không bị ghi đè. Kết quả lưu riêng theo truyện, toàn văn đầu vào, model và prompt trong bảng `edited_chapters`.
 - **Cache từng đoạn của 1.2.x không dùng cho chế độ nguyên chương.** Các bảng cũ không bị xóa, nhưng chương cần biên tập lại một lần để AI có ngữ cảnh toàn chương và sửa lại bố cục. Việc này có phí API.
 - API key và bộ nhớ tên được giữ khi cập nhật cùng đường dẫn cố định. Gỡ extension sẽ xóa dữ liệu riêng theo cơ chế vBook.
-- Cache dùng chung cho trang đọc và A–B khi toàn văn sau chuẩn hóa khớp. Cách ứng dụng cung cấp/chia nội dung khác nhau có thể làm giảm khả năng dùng lại.
+- Cache dùng chung cho trang đọc và tải chương theo mô hình dịch khi toàn văn sau chuẩn hóa khớp. Cách ứng dụng cung cấp/chia nội dung khác nhau có thể làm giảm khả năng dùng lại.
 - Chỉ gửi trực tiếp tới endpoint của nguồn đang chọn (`api.deepseek.com`, `generativelanguage.googleapis.com`, `openrouter.ai`, `api.groq.com` hoặc endpoint tùy chỉnh bạn nhập), không qua máy chủ trung gian. Mỗi khóa chỉ gửi tới đúng nguồn của nó. Khóa nằm trong cấu hình vBook, không có trong ZIP; không cam kết là kho khóa mã hóa.
 - Nguồn miễn phí có thể dùng dữ liệu gửi lên để huấn luyện (rõ nhất là bản free của Gemini). Cân nhắc trước khi gửi nội dung nhạy cảm; muốn riêng tư hơn thì dùng DeepSeek trả phí.
 - Nội dung chương và hướng dẫn/tên liên quan được gửi tới DeepSeek. API tính phí theo tài khoản của bạn; ít lượt gọi hơn không bảo đảm một tỷ lệ tiết kiệm cố định.
@@ -150,7 +146,7 @@ Không cần thư viện npm:
 node --test tests/editor.test.cjs
 ```
 
-Kiểm thử tự động cho luồng nguyên chương, bố cục đầu ra tự do, chương 153 dòng dài hơn 12.000 ký tự vẫn một lượt, cache/model/prompt, bộ nhớ tên, nhiều nguồn AI và tự chuyển nguồn, nguồn PC local (LAN) và thời gian chờ tùy chỉnh, phong cách theo thể loại, glossary dùng chung, tự chia nhỏ khi chương bị cắt, xuất/nhập bộ nhớ, cấu hình một tầng, ngôn ngữ và A–B. Kiểm tra thêm với `core.js` lấy từ APK vBook 1.2.9 bằng cầu nối mô phỏng: API key hiện được, gửi toàn chương và giữ xuống dòng trong kết quả. Chưa gọi API trả phí hoặc xác nhận trực tiếp trên điện thoại; chưa đánh giá chất lượng biên tập bằng phản hồi AI thật.
+Kiểm thử tự động cho luồng nguyên chương, bố cục đầu ra tự do, chương 153 dòng dài hơn 12.000 ký tự vẫn một lượt, cache/model/prompt, bộ nhớ tên, nhiều nguồn AI và tự chuyển nguồn, nguồn PC local (LAN) và thời gian chờ tùy chỉnh, phong cách theo thể loại, glossary dùng chung, tự chia nhỏ khi chương bị cắt, xuất/nhập bộ nhớ, cấu hình một tầng, ngôn ngữ và tải chương. Kiểm tra thêm với `core.js` lấy từ APK vBook 1.2.9 bằng cầu nối mô phỏng: API key hiện được, gửi toàn chương và giữ xuống dòng trong kết quả. Chưa gọi API trả phí hoặc xác nhận trực tiếp trên điện thoại; chưa đánh giá chất lượng biên tập bằng phản hồi AI thật.
 
 Tài liệu vBook: https://github.com/Darkrai9x/vbook-extensions/blob/master/extension-api.md
 DeepSeek Chat Completions: https://api-docs.deepseek.com/api/create-chat-completion/
@@ -161,7 +157,7 @@ Không phải sản phẩm chính thức của vBook hoặc DeepSeek.
 
 Bản 1.6.0 thêm đích **Tiếng Việt – biên tập (APK AI Controls)** (vi), dùng với APK AI Controls 1.3.1. Đích biên tập cũ qaa vẫn tương thích APK khác. Chỉ sửa đích nếu muốn dùng cổng mới; tải lại chương sau khi đổi.
 
-Kho GitHub đã công khai. Trong vBook, làm mới nguồn HaoDH rồi cập nhật extension lên metadata 18 (1.6.0) từ đường dẫn cố định hiện tại. Không gỡ extension để cập nhật; giữ cấu hình và bộ nhớ.
+Kho GitHub đã công khai. Trong vBook, làm mới nguồn HaoDH rồi cập nhật extension lên metadata 20 (1.6.1) từ đường dẫn cố định hiện tại. Không gỡ extension để cập nhật; giữ cấu hình và bộ nhớ.
 
 ## 1.6.0
 On a compatible HaoDH native build, foreground and background editing share a chapter lock and recheck the saved result before sending another request. Older APKs retain their previous behavior. Re-edit still explicitly regenerates a chapter. The lock is local to the current app process and does not coordinate separate devices.

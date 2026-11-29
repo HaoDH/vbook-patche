@@ -435,27 +435,3 @@ function ceEdit(value, options) {
         if (token !== null && __(['HaoDH_AI_unlock', token]) !== true) throw new Error('Không giải phóng được khóa biên tập chương.');
     }
 }
-
-function ceChapters() {
-    var toc = localBook.getTableOfContent() || [], seen = {}, result = [];
-    for (var i = 0; i < toc.length; i++) {
-        var item = toc[i], position = Number(item.position);
-        if (String(item.id || '').indexOf('_section_') >= 0 || !isFinite(position) || position < 0 || seen[position]) continue;
-        seen[position] = true; result.push(item);
-    }
-    result.sort(function(a,b){return Number(a.position)-Number(b.position);});
-    return result;
-}
-
-function ceRange(chapters) {
-    var a = ceConfig('chapter_from', '1'), b = ceConfig('chapter_to', '1');
-    if (!/^[1-9]\d*$/.test(a) || !/^[1-9]\d*$/.test(b) || Number(a) > Number(b) || Number(b) > chapters.length)
-        throw new Error('Khoảng chương không hợp lệ. Nhập số thứ tự mục lục từ 1 đến ' + chapters.length + ', A không lớn hơn B.');
-    return {from:Number(a), to:Number(b)};
-}
-
-function ceTitle(item) {
-    var title = item && item.title;
-    if (typeof title === 'string') return title;
-    return title && (title.raw || title['']) ? String(title.raw || title['']) : '(không có tên)';
-}

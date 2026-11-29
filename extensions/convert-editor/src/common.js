@@ -222,16 +222,20 @@ function ceRememberModel(id) {
     try { localDatabase.upsert('', 'ce_runtime', 'active_model', id); } catch (e) {}
 }
 
-// Model for flows without an explicit pick (the A–B batch action): an explicit override, else the reader's last-used
-// model, else vBook's stored selection, else Gemini Flash-Lite. vBook passes the reader's model only to translate(), not
-// to the action script, so A–B must not silently fall back to DeepSeek when the user picked another source.
+// Native model selection wins; older hosts retain their saved-model fallback.
+function ceNativeQueueControls() {
+    var version = ceConfig('__native_ai_controls_version', '');
+    return /^[0-9]+$/.test(version) && Number(version) >= 3;
+}
+
 function ceDefaultModel() {
-    var override = ceConfig('batch_model', '').trim();
-    if (override && ceModelById(override)) return override;
+    var nativeModel = ceConfig('__native_translate_model', '').trim();
+    if (ceModelById(nativeModel)) return nativeModel;
+    var configured = ceConfig('translate_model', '').trim();
+    if (ceModelById(configured)) return configured;
     var active;
     try { active = localDatabase.get('', 'ce_runtime', 'active_model'); } catch (e) { active = null; }
-    if (active && ceModelById(String(active))) return String(active);
-    return ceConfig('translate_model', 'gemini-flash-lite');
+    return active && ceModelById(String(active)) ? String(active) : 'gemini-flash-lite';
 }
 
 function ceSettings(model, style) {
@@ -500,12 +504,6 @@ function ceChapters() {
     return result;
 }
 
-function ceRange(chapters) {
-    var a = ceConfig('chapter_from', '1'), b = ceConfig('chapter_to', '1');
-    if (!/^[1-9]\d*$/.test(a) || !/^[1-9]\d*$/.test(b) || Number(a) > Number(b) || Number(b) > chapters.length)
-        throw new Error('Khoảng chương không hợp lệ. Nhập số thứ tự mục lục từ 1 đến ' + chapters.length + ', A không lớn hơn B.');
-    return {from:Number(a), to:Number(b)};
-}
 
 function ceTitle(item) {
     var title = item && item.title;
