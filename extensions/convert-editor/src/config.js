@@ -51,6 +51,7 @@ function execute() {
     }
     config.ce_advanced = {title:'Hiện cài đặt nâng cao',subtitle:'Đang cấu hình: '+ceModelInfo(ceDefaultModel()).name+'. Đổi model trong cài đặt dịch của vBook, rồi mở lại cấu hình extension.',default:'false',mode:'toggle'};
     if (ceNativeQueueControls()) delete config.prepare_count;
+    if (ceNativeMenuSupported()) delete config.reedit_chapter;
     var provider = ceModelInfo(ceDefaultModel()).provider;
     var providerFields = {
         deepseek:['api_key'], gemini:['gemini_api_key'],

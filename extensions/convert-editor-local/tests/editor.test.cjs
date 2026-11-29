@@ -56,7 +56,7 @@ test('no cloud fallback: a local server error fails the edit without a second ca
   assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);
   assert.equal(h.calls.length,3);  // 3 retries on the same local server, then give up
   assert.ok(h.calls.every(c=>/192\.168\.1\.10/.test(c.url)));
-  assert.equal(h.rows.size,0);
+  assert.equal([...h.rows.keys()].filter(k=>k.includes("|edited_chapters|")).length,0);
 });
 
 test('a bare IP:port endpoint gets /v1 added automatically',()=>{
@@ -76,7 +76,7 @@ test('a 200 error body (wrong endpoint) surfaces the server message, no save',()
   const r=h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
   assert.equal(r.code,1);
   assert.match(String(r.data),/Unexpected endpoint/);
-  assert.equal(h.rows.size,0);
+  assert.equal([...h.rows.keys()].filter(k=>k.includes("|edited_chapters|")).length,0);
 });
 
 test('a 200 body with no choices surfaces the raw response',()=>{
@@ -187,4 +187,12 @@ test('advanced visibility preserves Local cache and the one-provider identity',(
  h.settings.ce_advanced='true';h.run('config.js');h.settings.ce_advanced='false';h.run('config.js');
  assert.equal(h.run('translate.js','Một chương.','vi','qaa','chapterContent').code,0);assert.equal(h.calls.length,1);
  assert.ok(h.calls.every(c=>/192\.168\.1\.10/.test(c.url)));assert.equal(h.run('model.js').data.length,1);
+});
+
+test('AI7 Local commands never invoke cloud and force edit reuses native model/style',()=>{
+ const h=host({__native_ai_controls_version:'7'});h.respond=x=>x;
+ assert.equal(h.run('translate.js','AI7','vi','qaa','haodhAiInfo').data,'HaoDH-AI7:1');
+ assert.match(h.run('translate.js','AI7','vi','qaa','haodhUsage').data,/chưa ghi thống kê token/);assert.equal(h.calls.length,0);
+ assert.equal(h.run('translate.js','Chương local.','vi','qaa','haodhReedit','local','wuxia').code,0);assert.equal(h.calls.length,1);
+ assert.ok(!/deepseek|googleapis|openrouter/.test(h.calls[0].url));
 });

@@ -435,3 +435,23 @@ function ceEdit(value, options) {
         if (token !== null && __(['HaoDH_AI_unlock', token]) !== true) throw new Error('Không giải phóng được khóa biên tập chương.');
     }
 }
+
+
+// Native menu commands never store provider error bodies, keys or chapter text in diagnostics.
+function ceNativeMenuSupported() { return /^[0-9]+$/.test(ceConfig('__native_ai_controls_version','')) && Number(ceConfig('__native_ai_controls_version','')) >= 7; }
+function ceRecordError(error) {
+    var message=String(error && error.message || error).toLowerCase(), category='Không hoàn tất biên tập; xem nhật ký chương.';
+    if (/401|403|api key|khóa api/.test(message)) category='Kiểm tra khóa API và quyền của nguồn đang chọn.';
+    else if (/429|quota|hạn mức|giới hạn/.test(message)) category='Đã chạm hạn mức AI; kiểm tra nguồn hoặc giới hạn cục bộ.';
+    else if (/timeout|timed out|thời gian|kết nối/.test(message)) category='Không kết nối được hoặc quá thời gian chờ.';
+    else if (/json|bị cắt|quá ngắn|rỗng/.test(message)) category='AI trả kết quả không hợp lệ hoặc chưa đầy đủ.';
+    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category})); } catch(ignored) {}
+}
+function ceLastErrorSummary() {
+    try { var book=ceBook(),raw=book && book.id && localDatabase.get(String(book.id),'ce_runtime','last_error'),row=raw && JSON.parse(raw);
+        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category;
+    } catch(ignored) {}
+    return 'Lỗi gần nhất: chưa ghi nhận từ bản cập nhật này.';
+}
+
+function ceNativeUsage() { return ceLastErrorSummary()+'\nLocal AI chưa ghi thống kê token. Không gọi dịch vụ cloud; xem thống kê của server local nếu có.'; }

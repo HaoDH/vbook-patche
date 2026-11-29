@@ -15,5 +15,6 @@ function execute() {
         import_memory:{name:'Nhập bộ nhớ dùng chung',description:'Thêm các mục trong bộ nhớ dùng chung vào truyện đang mở, không ghi đè mục đã có. Không gọi API.',script:'import-memory.js'}
     };
     if (ceNativeQueueControls()) delete actions.prepare_next;
+    if (ceNativeMenuSupported()) delete actions.reedit;
     return Response.success(actions);
 }

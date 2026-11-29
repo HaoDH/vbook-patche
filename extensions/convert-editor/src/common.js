@@ -563,3 +563,33 @@ function ceNextRange(chapters) {
     if(index<0)throw new Error('Chưa xác định được chương đang đọc. Mở một chương rồi thử lại.');
     return {from:index+1,to:Math.min(chapters.length,index+1+Number(count))};
 }
+
+
+// Native menu commands never store provider error bodies, keys or chapter text in diagnostics.
+function ceNativeMenuSupported() { return /^[0-9]+$/.test(ceConfig('__native_ai_controls_version','')) && Number(ceConfig('__native_ai_controls_version','')) >= 7; }
+function ceRecordError(error) {
+    var message=String(error && error.message || error).toLowerCase(), category='Không hoàn tất biên tập; xem nhật ký chương.';
+    if (/401|403|api key|khóa api/.test(message)) category='Kiểm tra khóa API và quyền của nguồn đang chọn.';
+    else if (/429|quota|hạn mức|giới hạn/.test(message)) category='Đã chạm hạn mức AI; kiểm tra nguồn hoặc giới hạn cục bộ.';
+    else if (/timeout|timed out|thời gian|kết nối/.test(message)) category='Không kết nối được hoặc quá thời gian chờ.';
+    else if (/json|bị cắt|quá ngắn|rỗng/.test(message)) category='AI trả kết quả không hợp lệ hoặc chưa đầy đủ.';
+    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category})); } catch(ignored) {}
+}
+function ceLastErrorSummary() {
+    try { var book=ceBook(),raw=book && book.id && localDatabase.get(String(book.id),'ce_runtime','last_error'),row=raw && JSON.parse(raw);
+        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category;
+    } catch(ignored) {}
+    return 'Lỗi gần nhất: chưa ghi nhận từ bản cập nhật này.';
+}
+
+function ceNativeUsage() {
+    var book=ceBook(),groups=[{name:'Hôm nay trên máy',id:null,today:true}];
+    if(book && book.id)groups.push({name:'Truyện này (đã ghi nhận)',id:String(book.id),today:false});
+    var lines=[ceLastErrorSummary()];
+    for(var i=0;i<groups.length;i++) {var totals=ceUsageTotals(groups[i].id,groups[i].today),requests=0,tokens=0,missing=0;
+        for(var key in totals){requests+=totals[key].requests;tokens+=totals[key].tokens;missing+=totals[key].missing;}
+        lines.push(groups[i].name+': '+requests+' lượt; '+tokens+' token đã báo; '+missing+' lượt thiếu usage.');
+    }
+    lines.push('Hạn mức ngày: '+ceConfig('daily_request_limit','0')+' lượt / '+ceConfig('daily_token_limit','0')+' token (0 = không giới hạn). Không phải hóa đơn.');
+    return lines.join('\n');
+}

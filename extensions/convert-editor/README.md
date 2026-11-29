@@ -1,10 +1,14 @@
-# DeepSeek – Biên tập truyện convert 1.6.2
+## Menu AI Controls7
+
+Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận; **Lỗi / thống kê AI** không gọi API. Cần cập nhật cả APK và extension để dùng. Bản dịch được app lưu vào kho chương và đánh dấu dịch sau khi ghi thành công, giữ bản gốc. Không gỡ extension để cập nhật.
+
+# DeepSeek – Biên tập truyện convert 1.7.0
 
 Biên tập bản convert tiếng Việt thành tiếng Việt tự nhiên bằng DeepSeek, Gemini, OpenRouter, Groq, Cloudflare, API tương thích hoặc model trên PC qua LAN. Gửi nguyên chương để AI có đủ ngữ cảnh và tự sửa ngắt dòng; không ép giữ số đoạn.
 
 ## Cập nhật trong vBook
 
-Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **21**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
+Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **22**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
 
 URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
@@ -16,7 +20,7 @@ URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/
 4. Nhập khóa của nguồn đang chọn. Các khóa nguồn khác vẫn được lưu khi bị ẩn.
 5. Tải lại chương bằng chế độ dịch để xem bản biên tập.
 
-AI Controls6 đọc trực tiếp model đã chọn của app, bỏ qua ô model cũ từng lưu trong extension. APK cũ dùng lựa chọn đã lưu/đã dùng gần nhất khi không có cầu nối mới. Mặc định mới là Gemini Flash-Lite; vẫn cần khóa hợp lệ và hạn mức từ nhà cung cấp. Extension không bảo đảm API miễn phí hoặc model luôn có sẵn.
+AI Controls7 đọc trực tiếp model đã chọn của app, bỏ qua ô model cũ từng lưu trong extension. APK cũ dùng lựa chọn đã lưu/đã dùng gần nhất khi không có cầu nối mới. Mặc định mới là Gemini Flash-Lite; vẫn cần khóa hợp lệ và hạn mức từ nhà cung cấp. Extension không bảo đảm API miễn phí hoặc model luôn có sẵn.
 
 ## App và extension phụ trách gì?
 
@@ -24,7 +28,7 @@ AI Controls6 đọc trực tiếp model đã chọn của app, bỏ qua ô model
 - **Extension:** gọi AI, prompt, văn phong, bộ nhớ tên, cache và thống kê/hạn mức.
 - Không còn biên tập khoảng A–B riêng. Dùng tải chương của app.
 - Khi APK báo hỗ trợ hàng đợi, ẩn thao tác và số chương chuẩn bị thủ công trong extension. APK cũ vẫn có thao tác này; chỉ xử lý chương đã tải khi người dùng bắt đầu.
-- **Biên tập lại một chương** vẫn có trong extension: bỏ qua cache của đúng chương, chỉ thay sau kết quả hợp lệ. Để trống số mục dùng chương đọc gần nhất; bản gốc và cache cũ được giữ nếu lỗi.
+- Trên AI Controls7, dùng **Biên tập lại chương này** trong menu chương; có xác nhận trước khi gọi AI. APK cũ vẫn có hành động **Biên tập lại một chương** trong extension: bỏ qua cache của đúng chương, chỉ thay sau kết quả hợp lệ. Để trống số mục dùng chương đọc gần nhất; bản gốc và cache cũ được giữ nếu lỗi.
 
 ## Cấu hình cơ bản và nâng cao
 

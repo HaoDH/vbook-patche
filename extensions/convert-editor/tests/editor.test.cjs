@@ -524,7 +524,7 @@ test('native queue capability hides duplicated prepare UI only on validated host
  for(const cap of ['3','6','10']) {
   const h=host({__native_ai_controls_version:cap,prepare_count:'7'});
   assert.equal(h.run('config.js').data.prepare_count,undefined);assert.equal(h.run('action.js').data.prepare_next,undefined);
-  assert.equal(h.settings.prepare_count,'7');assert.ok(h.run('action.js').data.reedit);
+  assert.equal(h.settings.prepare_count,'7');assert.equal(!!h.run('action.js').data.reedit,Number(cap)<7);
  }
  for(const cap of ['',null,'2','3garbage','true','3.5']) {
   const h=host({__native_ai_controls_version:cap});assert.ok(h.run('config.js').data.prepare_count);assert.ok(h.run('action.js').data.prepare_next);
@@ -538,4 +538,26 @@ test('settings identify the selected native model without exposing credentials o
  assert.ok(!JSON.stringify(cfg).includes('dummy-secret'));
  assert.ok(!JSON.stringify(cfg).includes('A–B'));
  assert.equal(cfg.prepare_count,undefined);
+});
+
+test('AI7 menu handshake and usage do not spend API; re-edit bypasses only matching chapter cache',()=>{
+ const h=host({__native_ai_controls_version:'7'});h.respond=x=>x;
+ assert.equal(h.run('translate.js','AI7','vi','qaa','haodhAiInfo').data,'HaoDH-AI7:1');
+ const usage=h.run('translate.js','AI7','vi','qaa','haodhUsage');assert.equal(usage.code,0);assert.match(usage.data,/token/);assert.equal(h.calls.length,0);
+ const normal=()=>h.run('translate.js','Chương menu.','vi','qaa','chapterContent','deepseek-flash','natural');
+ assert.equal(normal().code,0);assert.equal(normal().code,0);assert.equal(h.calls.length,1);
+ assert.equal(h.run('translate.js','Chương menu.','vi','qaa','haodhReedit','deepseek-flash','natural').code,0);assert.equal(h.calls.length,2);
+ assert.equal(normal().code,0);assert.equal(h.calls.length,2);
+});
+test('AI7 last-error summary keeps no provider response text or secret',()=>{
+ const h=host({__native_ai_controls_version:'7',fallback_deepseek:'false'});h.status=401;
+ assert.equal(h.run('translate.js','Chương lỗi.','vi','qaa','chapterContent').code,1);
+ const summary=h.run('translate.js','AI7','vi','qaa','haodhUsage');assert.equal(summary.code,0);assert.match(summary.data,/Lỗi gần nhất/);
+ assert.ok(!JSON.stringify([...h.rows]).includes('body.message'));assert.ok(h.calls.length===1);
+});
+
+test('AI7 hides only the redundant re-edit action and older hosts reject native commands before API',()=>{
+ const h=host({__native_ai_controls_version:'7',reedit_chapter:'9'});
+ assert.equal(h.run('action.js').data.reedit,undefined);assert.equal(h.run('config.js').data.reedit_chapter,undefined);assert.equal(h.settings.reedit_chapter,'9');
+ for(const cap of ['','6','7junk']){const old=host({__native_ai_controls_version:cap});assert.equal(old.run('translate.js','Text.','vi','qaa','haodhReedit').code,1);assert.equal(old.calls.length,0);}
 });
