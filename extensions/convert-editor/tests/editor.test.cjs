@@ -35,7 +35,7 @@ function host(settings={}) {
   const state={settings:{api_key:'test-key',translate_model:'deepseek-flash',allow_paid:'true',fallback_deepseek:'true',...settings},rows:new Map(),calls:[],logs:[],book:'book-1',status:200,finish:'stop',bad:false,terms:[],
     toc:[{id:'a',position:0},{id:'s_section_1',position:1},{id:'b',position:2},{id:'c',position:4}],
     chapters:{0:'Đoạn một.',2:'Đoạn hai.',4:'Đoạn ba.'}};
-  const context=vm.createContext({JSON,Math,Date,String,Number,Array,Object,RegExp,parseInt,isNaN,
+  const context=vm.createContext({JSON,Math,Date,String,Number,Array,Object,RegExp,parseInt,isNaN, __:args=>state.bridge?state.bridge(args):null,
     Response:{success:data=>({code:0,data}),error:data=>({code:1,data})},
     localConfig:{getItem:k=>state.settings[k]??null},
     localBook:{getInfo:()=>({id:state.book,lastReadChapterIndex:state.position??0}),getTableOfContent:()=>state.toc,
@@ -521,4 +521,29 @@ test('re-edit current chapter maps native position, never filtered TOC array ind
 });
 test('new configuration defaults never authorize paid fallback',()=>{
  const cfg=host().run('config.js').data;assert.equal(cfg.allow_paid.default,'false');assert.equal(cfg.fallback_deepseek.default,'false');
+});
+
+const token='12345678-1234-1234-1234-123456789abc';
+test('lock rechecks cache populated by another runtime before acquisition',()=>{
+ const h=host();let unlocks=0;
+ h.bridge=([cmd,b,key])=>{if(cmd==='HaoDH_AI_capabilities')return true;if(cmd==='HaoDH_AI_lock'){h.rows.set(b+'|edited_chapters|'+key,JSON.stringify({source:'Hello.',signature:'unused',text:'other'}));return token;}unlocks++;return true;};
+ // Capture the actual signature from the saved row using an earlier identical run.
+ h.run('translate.js','Hello.','vi','qaa','chapterContent');const entry=[...h.rows].find(([k])=>k.includes('|edited_chapters|'));assert.ok(entry);h.rows.clear();h.calls.length=0;
+ h.bridge=([cmd,b,key])=>{if(cmd==='HaoDH_AI_capabilities')return true;if(cmd==='HaoDH_AI_lock'){h.rows.set(entry[0],entry[1]);return token;}unlocks++;return true;};
+ assert.equal(h.run('translate.js','Hello.','vi','qaa','chapterContent').code,0);assert.equal(h.calls.length,0);assert.equal(unlocks,2);
+});
+test('supported lock failures fail closed and provider failures release lease',()=>{
+ const h=host();h.bridge=([cmd])=>{if(cmd==='HaoDH_AI_capabilities')return true;throw Error('lock failed');};assert.equal(h.run('translate.js','Test.','vi','qaa','chapterContent').code,1);assert.equal(h.calls.length,0);
+ const p=host({fallback_deepseek:'false'});let released=0;p.status=400;p.bridge=([cmd])=>cmd==='HaoDH_AI_capabilities'?true:cmd==='HaoDH_AI_lock'?token:(released++,true);assert.equal(p.run('translate.js','Test.','vi','qaa','chapterContent').code,1);assert.equal(released,1);
+});
+
+test('cache write failure releases native lease; force re-edit bypasses cache under lease',()=>{
+ const h=host();let releases=0,locks=0;h.bridge=([cmd])=>cmd==='HaoDH_AI_capabilities'?true:cmd==='HaoDH_AI_lock'?(locks++,token):(releases++,true);
+ assert.equal(h.run('translate.js','Đoạn một.','vi','qaa','chapterContent').code,0);
+ assert.equal(h.run('reedit.js').code,0);assert.equal(h.calls.length,2);assert.equal(locks,2);assert.equal(releases,2);
+ const bad=host();let freed=0;bad.bridge=([cmd])=>cmd==='HaoDH_AI_capabilities'?true:cmd==='HaoDH_AI_lock'?token:(freed++,true);
+ bad.rows.set=()=>{throw Error('disk full');};assert.equal(bad.run('translate.js','Test.','vi','qaa','chapterContent').code,1);assert.equal(freed,1);
+});
+test('old native capability null and unknown command preserve compatibility',()=>{
+ for(const bridge of [()=>null,()=>{throw Error('Unknown function');}]){const h=host();h.bridge=bridge;assert.equal(h.run('translate.js','Test.','vi','qaa','chapterContent').code,0);assert.equal(h.calls.length,1);}
 });
