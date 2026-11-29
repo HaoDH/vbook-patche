@@ -1,3 +1,9 @@
+## [1.4.2](https://github.com/HaoDH/vbook-patche/compare/v1.4.1...v1.4.2) (2026-11-29)
+
+### 🐛 Bug Fixes
+
+* open ready chapter previews and preserve original chapter titles ([2842813](https://github.com/HaoDH/vbook-patche/commit/2842813261b17d9ef732683defda8e5e20f9e254))
+
 ## [1.4.1](https://github.com/HaoDH/vbook-patche/compare/v1.4.0...v1.4.1) (2026-11-29)
 
 ### 🐛 Bug Fixes
