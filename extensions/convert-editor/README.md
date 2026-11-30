@@ -6,13 +6,21 @@ Giữ nguyên dòng tiêu đề chương, chỉ gửi thân chương cho AI. Cac
 
 Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận; **Lỗi / thống kê AI** không gọi API. Cần cập nhật cả APK và extension để dùng. Bản dịch được app lưu vào kho chương và đánh dấu dịch sau khi ghi thành công, giữ bản gốc. Không gỡ extension để cập nhật.
 
-# DeepSeek – Biên tập truyện convert 1.7.2
+## An toàn chi phí 1.7.3
+
+- Thiếu API key, endpoint hoặc ID model của nguồn đang chọn: báo lỗi ngay, không tự chuyển sang DeepSeek trả phí.
+- Lỗi 429 do giới hạn theo phút (Gemini, Groq, OpenRouter): chờ theo thời gian API báo (tối đa 60 giây, 2 lần) rồi thử lại cùng nguồn. Chỉ hết hạn mức ngày mới dùng dự phòng DeepSeek. Nếu app không hỗ trợ chờ, giữ cách cũ.
+- Lỗi 5xx: chờ 2 rồi 5 giây giữa các lần thử lại.
+- Lỗi mạng hoặc lỗi HTTP không có usage được ghi là "lượt lỗi", không còn khóa giới hạn token cả ngày. Lượt thành công mà thiếu usage vẫn dừng như trước.
+- Chương rõ ràng vượt ngân sách đầu ra của nguồn (vd Cloudflare 8192 token) được chia đôi trước khi gửi, tránh trả tiền cho kết quả bị cắt. Nửa sau nhận đoạn cuối nửa trước làm ngữ cảnh để giữ tên và xưng hô.
+
+# DeepSeek – Biên tập truyện convert 1.7.3
 
 Biên tập bản convert tiếng Việt thành tiếng Việt tự nhiên bằng DeepSeek, Gemini, OpenRouter, Groq, Cloudflare, API tương thích hoặc model trên PC qua LAN. Gửi nguyên chương để AI có đủ ngữ cảnh và tự sửa ngắt dòng; không ép giữ số đoạn.
 
 ## Cập nhật trong vBook
 
-Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **24**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
+Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **25**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
 
 URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
