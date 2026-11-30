@@ -1,3 +1,9 @@
+## [1.5.2](https://github.com/HaoDH/vbook-patche/compare/v1.5.1...v1.5.2) (2026-11-30)
+
+### 🐛 Bug Fixes
+
+* **convert-editor:** stop silent paid fallback and day-long token lockout ([0033878](https://github.com/HaoDH/vbook-patche/commit/00338786b14dd4a836902269e1fd0b9e112516bb))
+
 ## [1.5.1](https://github.com/HaoDH/vbook-patche/compare/v1.5.0...v1.5.1) (2026-11-30)
 
 ### 🐛 Bug Fixes
