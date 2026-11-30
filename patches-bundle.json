@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-30T18:34:30",
-  "description": "## [1.6.0](https://github.com/HaoDH/vbook-patche/compare/v1.5.2...v1.6.0) (2026-11-30)\n\n### ✨ New Features\n\n* **convert-editor:** better memory, output checks, few-shot and connection check ([eb1efff](https://github.com/HaoDH/vbook-patche/commit/eb1efff33c040111d7c93aafa9da2dcee4816fc6))",
-  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.6.0/patches-1.6.0.mpp",
+  "created_at": "2026-11-30T18:40:55",
+  "description": "## [1.7.0](https://github.com/HaoDH/vbook-patche/compare/v1.6.0...v1.7.0) (2026-11-30)\n\n### ✨ New Features\n\n* **convert-editor:** compact chapter cache, clear-cache action, DeepSeek cost estimate ([f013286](https://github.com/HaoDH/vbook-patche/commit/f013286062433819a65a3df293dae501cfd2802d))\n\n### 🐛 Bug Fixes\n\n* **convert-editor:** clear cache row by row instead of guessing bulk clear arguments ([e5ecd1b](https://github.com/HaoDH/vbook-patche/commit/e5ecd1b6dd61891322b54cb1c94f00e729e7b88b))",
+  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.7.0/patches-1.7.0.mpp",
   "signature_download_url": "",
-  "version": "1.6.0"
+  "version": "1.7.0"
 }

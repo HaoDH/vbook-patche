@@ -1,3 +1,13 @@
+## [1.7.0](https://github.com/HaoDH/vbook-patche/compare/v1.6.0...v1.7.0) (2026-11-30)
+
+### ✨ New Features
+
+* **convert-editor:** compact chapter cache, clear-cache action, DeepSeek cost estimate ([f013286](https://github.com/HaoDH/vbook-patche/commit/f013286062433819a65a3df293dae501cfd2802d))
+
+### 🐛 Bug Fixes
+
+* **convert-editor:** clear cache row by row instead of guessing bulk clear arguments ([e5ecd1b](https://github.com/HaoDH/vbook-patche/commit/e5ecd1b6dd61891322b54cb1c94f00e729e7b88b))
+
 ## [1.6.0](https://github.com/HaoDH/vbook-patche/compare/v1.5.2...v1.6.0) (2026-11-30)
 
 ### ✨ New Features
