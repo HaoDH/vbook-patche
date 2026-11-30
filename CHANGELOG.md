@@ -1,3 +1,9 @@
+## [1.5.1](https://github.com/HaoDH/vbook-patche/compare/v1.5.0...v1.5.1) (2026-11-30)
+
+### 🐛 Bug Fixes
+
+* avoid duplicate chapter heading in saved translation TTS ([ada57d3](https://github.com/HaoDH/vbook-patche/commit/ada57d31b298f4277b538eebcf0ea419e900d3fd))
+
 ## [1.5.0](https://github.com/HaoDH/vbook-patche/compare/v1.4.3...v1.5.0) (2026-11-29)
 
 ### ✨ New Features
