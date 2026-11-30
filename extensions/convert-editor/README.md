@@ -6,6 +6,16 @@ Giữ nguyên dòng tiêu đề chương, chỉ gửi thân chương cho AI. Cac
 
 Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận; **Lỗi / thống kê AI** không gọi API. Cần cập nhật cả APK và extension để dùng. Bản dịch được app lưu vào kho chương và đánh dấu dịch sau khi ghi thành công, giữ bản gốc. Không gỡ extension để cập nhật.
 
+## Chất lượng biên tập 1.8.0
+
+- Bộ nhớ tự học lưu cả cách viết: AI trả `[loại, dạng convert, dạng đã dùng]`, nên tên được học theo đúng dạng đã biên tập. Phản hồi kiểu cũ vẫn dùng được.
+- Bộ nhớ gửi trước những tên xuất hiện nhiều nhất trong chương (tối đa 16 mục).
+- Từ chối thêm kết quả dài gấp 3 bản gốc, lặp một câu nhiều lần, còn nhiều chữ Hán, hoặc mất dấu tiếng Việt.
+- Nhận thêm dòng tiêu đề "Đệ … chương", "Chương mười hai", "第12章", "Phiên ngoại 3".
+- Ví dụ mẫu convert → biên tập cho model nhỏ (Groq, Cloudflare, Tùy chỉnh, PC local); tắt ở mục nâng cao. Không làm mất cache.
+- Cấu hình `temperature` (nâng cao), mặc định 0.2. Chỉ giá trị khác 0.2 mới tạo kết quả mới.
+- Hành động **Kiểm tra kết nối AI**: 1 lượt rất ngắn để thử khóa, endpoint và model.
+
 ## An toàn chi phí 1.7.3
 
 - Thiếu API key, endpoint hoặc ID model của nguồn đang chọn: báo lỗi ngay, không tự chuyển sang DeepSeek trả phí.
@@ -14,20 +24,20 @@ Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận;
 - Lỗi mạng hoặc lỗi HTTP không có usage được ghi là "lượt lỗi", không còn khóa giới hạn token cả ngày. Lượt thành công mà thiếu usage vẫn dừng như trước.
 - Chương rõ ràng vượt ngân sách đầu ra của nguồn (vd Cloudflare 8192 token) được chia đôi trước khi gửi, tránh trả tiền cho kết quả bị cắt. Nửa sau nhận đoạn cuối nửa trước làm ngữ cảnh để giữ tên và xưng hô.
 
-# DeepSeek – Biên tập truyện convert 1.7.3
+# DeepSeek – Biên tập truyện convert 1.8.0
 
 Biên tập bản convert tiếng Việt thành tiếng Việt tự nhiên bằng DeepSeek, Gemini, OpenRouter, Groq, Cloudflare, API tương thích hoặc model trên PC qua LAN. Gửi nguyên chương để AI có đủ ngữ cảnh và tự sửa ngắt dòng; không ép giữ số đoạn.
 
 ## Cập nhật trong vBook
 
-Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **25**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
+Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **26**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
 
 URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 
 ## Chọn model và cấu hình
 
 1. Trong cài đặt dịch của truyện, chọn extension này, nguồn **Việt convert (QT/Hán Việt)** và model AI mong muốn.
-2. Đích **Tiếng Việt – biên tập (vi)** dành cho APK AI Controls; đích **qaa** giữ tương thích APK khác.
+2. Chọn đích **Tiếng Việt – biên tập** (mã `qaa`). Truyện đã chọn đích `vi` cũ vẫn chạy để tương thích, nhưng nên chọn lại đích này.
 3. Mở cấu hình extension. Dòng dưới **Hiện cài đặt nâng cao** cho biết model đang cấu hình; chỉ hiện khóa/endpoint của nguồn đó. Đổi model trong app rồi mở lại cấu hình.
 4. Nhập khóa của nguồn đang chọn. Các khóa nguồn khác vẫn được lưu khi bị ẩn.
 5. Tải lại chương bằng chế độ dịch để xem bản biên tập.
@@ -60,7 +70,7 @@ Thống kê chỉ dùng token/chi phí API trả về, không lưu khóa hay n�
 
 Cache phụ thuộc nội dung, model và cấu hình. Đọc kết quả đã lưu không gọi AI. Trang đọc, tải chương và hàng đợi dùng lại kết quả khi đầu vào sau chuẩn hóa khớp; dữ liệu khác nhau do cách nguồn/app chia nội dung có thể làm giảm khả năng dùng lại. Bản cập nhật này giữ nguyên chữ ký cache.
 
-Kết quả rỗng, JSON lỗi, bị cắt hoặc quá ngắn bị từ chối. Chương bị cắt có thể chia đôi và thử lại trên cùng nguồn nếu bật tính năng này. Bản hợp lệ cũ được giữ khi xử lý lỗi. AI vẫn có thể sửa sai hoặc bỏ ý; không có kiểm chứng ngữ nghĩa đầy đủ.
+Kết quả rỗng, JSON lỗi, bị cắt, quá ngắn, quá dài/lặp, còn nhiều chữ Hán hoặc mất dấu tiếng Việt bị từ chối. Chương bị cắt có thể chia đôi và thử lại trên cùng nguồn nếu bật tính năng này. Bản hợp lệ cũ được giữ khi xử lý lỗi. AI vẫn có thể sửa sai hoặc bỏ ý; không có kiểm chứng ngữ nghĩa đầy đủ.
 
 Hướng dẫn PC qua LAN: [LOCAL-LAN.md](LOCAL-LAN.md). Extension Local riêng không có fallback cloud.
 

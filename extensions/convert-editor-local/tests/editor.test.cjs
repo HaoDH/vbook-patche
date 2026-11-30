@@ -205,3 +205,12 @@ test('AI7 Local commands never invoke cloud and force edit reuses native model/s
  assert.equal(h.calls[0].body.messages[1].content,'Tu vi từ nguyên anh trung kỳ.');
  assert.equal(h.run('translate.js',input,'vi','qaa','chapterContent').data,first.data);assert.equal(h.calls.length,1);
  });
+
+test('local model gets few-shot examples by default and the connection check uses one tiny call',()=>{
+  const h=host();h.rawContent='Đã sửa.';
+  h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.match(h.calls[0].body.messages[0].content,/VÍ DỤ CÁCH SỬA/);
+  const c=host();c.rawContent='ok';const r=c.run('test-connection.js');
+  assert.equal(r.code,0);assert.match(r.data,/Kết nối được/);assert.equal(c.calls.length,1);
+  const down=host();down.status=500;assert.equal(down.run('test-connection.js').code,1);
+  assert.ok(c.run('action.js').data.test_connection);
+});
