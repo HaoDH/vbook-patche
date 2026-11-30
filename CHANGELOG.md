@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/HaoDH/vbook-patche/compare/v1.5.2...v1.6.0) (2026-11-30)
+
+### ✨ New Features
+
+* **convert-editor:** better memory, output checks, few-shot and connection check ([eb1efff](https://github.com/HaoDH/vbook-patche/commit/eb1efff33c040111d7c93aafa9da2dcee4816fc6))
+
 ## [1.5.2](https://github.com/HaoDH/vbook-patche/compare/v1.5.1...v1.5.2) (2026-11-30)
 
 ### 🐛 Bug Fixes
