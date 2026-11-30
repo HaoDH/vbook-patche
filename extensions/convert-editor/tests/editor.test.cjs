@@ -654,3 +654,83 @@ test('a chapter clearly over the output budget is split before sending and the s
   const small=host({translate_model:'cloudflare-free',cloudflare_account_id:'acc',cloudflare_api_key:'cf'});small.respond=input=>input;
   small.run('translate.js','Ngắn.','vi','qaa','chapterContent');assert.equal(small.calls.length,1);
 });
+
+test('memory learns how a convert name was rendered and still accepts old two-item replies',()=>{
+  const h=host();h.terms=[['character','Lâm động','Lâm Động'],['place','Thanh Vân Sơn']];h.respond=()=>'Lâm Động lên Thanh Vân Sơn.';
+  h.run('translate.js','Lâm động lên Thanh Vân Sơn.','vi','qaa','chapterContent');
+  assert.equal(h.rows.get('book-1|ce_characters|Lâm động'),'Lâm Động');assert.equal(h.rows.get('book-1|ce_places|Thanh Vân Sơn'),'Thanh Vân Sơn');
+  assert.match(h.calls[0].body.messages[0].content,/dạng trong bản convert","dạng đã dùng/);
+  const miss=host();miss.terms=[['character','Lâm động','Lâm Đông']];miss.respond=()=>'Lâm Động lên núi.';   // edited form not in output
+  miss.run('translate.js','Lâm động lên núi.','vi','qaa','chapterContent');assert.ok(!miss.rows.has('book-1|ce_characters|Lâm động'));
+});
+
+test('memory sends the names this chapter uses most, not the first rows of the table',()=>{
+  const h=host();h.respond=input=>input;
+  for(let i=0;i<20;i++)h.rows.set('book-1|ce_characters|Phụ '+i,'Phụ '+i);
+  h.rows.set('book-1|ce_characters|Chính Nhân','Chính Nhân');
+  const text=Array.from({length:20},(_,i)=>'Phụ '+i+' đứng.').join(' ')+' Chính Nhân nói. Chính Nhân cười. Chính Nhân đi.';
+  h.run('translate.js',text,'vi','qaa','chapterContent');
+  const memory=h.calls[0].body.messages[0].content.split('BỘ NHỚ CỤC BỘ')[1].split('\n').filter(l=>l.includes('=>'));
+  assert.equal(memory.length,16);assert.match(memory[0],/^Chính Nhân =>/);
+});
+
+test('output checks reject runaway, looping, Chinese and diacritic-less replies but accept a normal edit',()=>{
+  const source=('Hắn bước vào đại điện, nhìn quanh một vòng rồi chậm rãi ngồi xuống ghế đá lạnh lẽo. ').repeat(12);
+  const cases={long:source.repeat(4),loop:Array(6).fill('Hắn ngồi xuống ghế đá lạnh lẽo mà không nói gì.').join('\n'),
+    han:'他走进大殿，环顾四周，然后慢慢地坐在冰冷的石椅上。'.repeat(20),plain:'He walked into the great hall, looked around and slowly sat down on the cold stone chair. '.repeat(12)};
+  for(const [name,reply] of Object.entries(cases)) {
+    const h=host();h.reply=reply;const r=h.run('translate.js',source,'vi','qaa','chapterContent');
+    assert.equal(r.code,1,name);assert.ok(![...h.rows.keys()].some(k=>k.includes('|edited_chapters|')),name);
+  }
+  const ok=host();ok.reply=source.replace(/Hắn/g,'Y');assert.equal(ok.run('translate.js',source,'vi','qaa','chapterContent').code,0);
+});
+
+test('chapter titles in Hán Việt, number words and Chinese stay out of the AI call; prose openings do not',()=>{
+  for(const title of ['Đệ nhất bách linh nhị chương: Gặp lại','Chương mười hai - Trở về','第12章 重逢','Phiên ngoại 3: Ngày cũ','Tập 5']) {
+    const h=host();h.respond=input=>input;const r=h.run('translate.js',title+'\nNội dung chương.','vi','qaa','chapterContent');
+    assert.equal(h.calls[0].body.messages[1].content,'Nội dung chương.',title);assert.equal(r.data,title+'\n\nNội dung chương.',title);
+  }
+  for(const line of ['Chương này kể về hắn.','Tập luyện suốt đêm, hắn mệt mỏi.']) {
+    const h=host();h.respond=input=>input;h.run('translate.js',line+'\nTiếp.','vi','qaa','chapterContent');
+    assert.equal(h.calls[0].body.messages[1].content,line+'\nTiếp.',line);
+  }
+});
+
+test('few-shot examples go to small models only and toggling them keeps the cache',()=>{
+  const groq=host({translate_model:'groq-free',groq_api_key:'g'});groq.respond=input=>input;
+  groq.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.match(groq.calls[0].body.messages[0].content,/VÍ DỤ CÁCH SỬA/);
+  groq.settings.few_shot='false';groq.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(groq.calls.length,1);
+  groq.run('translate.js','Khác.','vi','qaa','chapterContent');assert.ok(!groq.calls[1].body.messages[0].content.includes('VÍ DỤ CÁCH SỬA'));
+  const gem=host({translate_model:'gemini-flash-lite',gemini_api_key:'g'});gem.respond=input=>input;
+  gem.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.ok(!gem.calls[0].body.messages[0].content.includes('VÍ DỤ CÁCH SỬA'));
+});
+
+test('temperature is configurable, validated, and only a non-default value changes the cache signature',()=>{
+  const h=host();h.respond=input=>input;
+  h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(h.calls[0].body.temperature,0.2);
+  h.settings.temperature='0.2';h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(h.calls.length,1);
+  h.settings.temperature='0.6';h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(h.calls.length,2);assert.equal(h.calls[1].body.temperature,0.6);
+  for(const bad of ['3','-1','abc']){const b=host({temperature:bad});b.respond=input=>input;b.run('translate.js','X.','vi','qaa','chapterContent');assert.equal(b.calls[0].body.temperature,0.2,bad);}
+});
+
+test('connection check sends one tiny request, respects the paid lock and is offered as an action',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g'});h.reply='ok';
+  const r=h.run('test-connection.js');assert.equal(r.code,0);assert.match(r.data,/Kết nối được Gemini Flash-Lite/);assert.equal(h.calls.length,1);
+  assert.ok(h.calls[0].body.messages[1].content.length<20);
+  const locked=host({allow_paid:'false'});const l=locked.run('test-connection.js');assert.equal(l.code,1);assert.equal(locked.calls.length,0);assert.match(l.data,/DeepSeek Flash/);
+  const bad=host({translate_model:'gemini-flash-lite',gemini_api_key:'g'});bad.status=401;assert.match(bad.run('test-connection.js').data,/không hợp lệ/);
+  assert.ok(h.run('action.js').data.test_connection);
+});
+
+test('shared helpers stay byte-identical with the Local extension',()=>{
+  const read=p=>fs.readFileSync(p,'utf8');
+  const cloud=read(path.join(root,'common.js')),local=read(path.join(root,'..','..','convert-editor-local','src','common.js'));
+  function fn(s,name){const i=s.indexOf('function '+name+'(');assert.ok(i>=0,name);let j=s.indexOf('{',i),d=0,k=j;for(;k<s.length;k++){if(s[k]==='{')d++;else if(s[k]==='}'&&!--d)break;}return s.slice(i,k+1);}
+  function v(s,name){const m=new RegExp('^var '+name+' = [\\s\\S]*?;\\n(?=\\n|\\S)','m').exec(s);assert.ok(m,name);return m[0];}
+  for(const name of ['ceLoadMemory','ceHasTerm','ceCountTerm','ceMemoryContext','ceTermOk','ceRemember','ceExportMemory','ceImportMemory','ceConfig','ceBook',
+    'ceStylePrompt','cePlainText','ceKey','ceCached','ceDefaultSystemPrompt','cePrompt','ceError','ceCheckOutput','ceFewShot','ceTemperature','ceSplitText',
+    'ceAcquire','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary'])
+    assert.equal(fn(local,name),fn(cloud,name),'diverged: '+name+' — apply the same change to both extensions');
+  for(const name of ['CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
+    assert.equal(v(local,name),v(cloud,name),'diverged: '+name);
+});
