@@ -35,7 +35,9 @@ function host(settings={}) {
   const state={settings:{api_key:'test-key',translate_model:'deepseek-flash',allow_paid:'true',fallback_deepseek:'true',...settings},rows:new Map(),calls:[],logs:[],book:'book-1',status:200,finish:'stop',bad:false,terms:[],
     toc:[{id:'a',position:0},{id:'s_section_1',position:1},{id:'b',position:2},{id:'c',position:4}],
     chapters:{0:'Đoạn một.',2:'Đoạn hai.',4:'Đoạn ba.'}};
-  const context=vm.createContext({JSON,Math,Date,String,Number,Array,Object,RegExp,parseInt,isNaN, __:args=>state.bridge?state.bridge(args):null,
+  const context=vm.createContext({JSON,Math,Date,String,Number,Array,Object,RegExp,parseInt,parseFloat,isNaN,isFinite, __:args=>state.bridge?state.bridge(args):null,
+    // Host timer is opt-in per test: without it ceSleep reports no wait and callers keep instant behaviour.
+    sleep:ms=>{if(!state.sleeps)throw new Error('no timer');state.sleeps.push(ms);},
     Response:{success:data=>({code:0,data}),error:data=>({code:1,data})},
     localConfig:{getItem:k=>state.settings[k]??null},
     localBook:{getInfo:()=>({id:state.book,lastReadChapterIndex:state.position??0}),getTableOfContent:()=>state.toc,
@@ -47,6 +49,8 @@ function host(settings={}) {
     console:{log:s=>state.logs.push(s)},
     fetch:(url,options)=>{
       const body=JSON.parse(options.body);state.calls.push({url,options,body});
+      if(state.netError && state.netError(url,state.calls.length))throw new Error('offline');
+      if(state.errorBody && (state.statusFor?state.statusFor(url,state.calls.length):state.status)!==200)return {ok:false,status:state.statusFor?state.statusFor(url,state.calls.length):state.status,headers:state.headers||{},text:()=>state.errorBody};
       const input=body.messages[1].content;
       const reply=state.respond?state.respond(input):state.reply===undefined?'Đã sửa: '+input:state.reply;
       const payload=state.payload?state.payload(input):{text:reply,terms:state.terms};
@@ -572,3 +576,81 @@ test('AI7 hides only the redundant re-edit action and older hosts reject native 
  });
 
 test('target picker offers one Vietnamese editing choice; legacy vi still executes',()=>{const h=host();const targets=h.run('language.js').data.filter(x=>x.type==='to');assert.equal(targets.length,1);assert.equal(targets[0].id,'qaa');assert.equal(h.run('translate.js','Một chương.','vi','vi','chapterContent').code,0);});
+
+test('missing free-provider key, endpoint or model never falls back to paid DeepSeek',()=>{
+  for(const settings of [{translate_model:'gemini-flash-lite',gemini_api_key:''},{translate_model:'custom',custom_api_key:'c',custom_model:'m'},{translate_model:'openrouter-free',openrouter_api_key:'o'}]) {
+    const h=host(settings);h.respond=input=>input;
+    const result=h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
+    assert.equal(result.code,1,JSON.stringify(settings));assert.equal(h.calls.length,0,JSON.stringify(settings));
+  }
+});
+
+test('a per-minute 429 waits the API-given delay and retries the same free source, not DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;h.sleeps=[];
+  h.errorBody=JSON.stringify({error:{code:429,details:[{violations:[{quotaId:'GenerateRequestsPerMinutePerProjectPerModel-FreeTier'}]},{'@type':'type.googleapis.com/google.rpc.RetryInfo',retryDelay:'17s'}]}});
+  h.statusFor=(url,n)=>n===1?429:200;
+  assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,2);assert.ok(h.calls.every(c=>/googleapis/.test(c.url)));assert.deepEqual(h.sleeps,[17000]);
+});
+
+test('a daily-quota 429 skips waiting and falls back to DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;h.sleeps=[];
+  h.errorBody=JSON.stringify({error:{code:429,details:[{violations:[{quotaId:'GenerateRequestsPerDayPerProjectPerModel-FreeTier'}]}]}});
+  h.statusFor=url=>url.includes('deepseek')?200:429;
+  assert.equal(h.run('translate.js','Nội dung chương.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,2);assert.match(h.calls[1].url,/api\.deepseek\.com/);assert.deepEqual(h.sleeps,[]);
+});
+
+test('per-minute 429 waits at most twice, then falls back; long or Retry-After delays are honoured',()=>{
+  const h=host({translate_model:'groq-free',groq_api_key:'g'});h.respond=input=>input;h.sleeps=[];
+  h.errorBody='{"error":{"message":"Rate limit reached for model on tokens per minute (TPM). Please try again in 7.5s."}}';
+  h.statusFor=url=>url.includes('deepseek')?200:429;
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);
+  assert.deepEqual(h.sleeps,[8000,8000]);assert.equal(h.calls.length,4);assert.match(h.calls[3].url,/api\.deepseek\.com/);
+  const far=host({translate_model:'groq-free',groq_api_key:'g'});far.respond=input=>input;far.sleeps=[];
+  far.errorBody='{"error":{"message":"Rate limit reached on requests per minute. Please try again in 5m10s."}}';far.statusFor=url=>url.includes('deepseek')?200:429;
+  assert.equal(far.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);assert.deepEqual(far.sleeps,[]);assert.equal(far.calls.length,2);
+  const header=host({translate_model:'openrouter-free',openrouter_model:'x:free',openrouter_api_key:'o'});header.respond=input=>input;header.sleeps=[];
+  header.errorBody='{}';header.headers={'retry-after':'3'};header.statusFor=(url,n)=>n===1?429:200;
+  assert.equal(header.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);assert.deepEqual(header.sleeps,[3000]);
+});
+
+test('without a host timer a 429 keeps the old immediate fallback and 503 retries still happen',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;
+  h.errorBody='{"error":{"message":"per minute"}}';h.statusFor=url=>url.includes('deepseek')?200:429;
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);assert.equal(h.calls.length,2);
+});
+
+test('a transient 503 backs off before retrying when the host has a timer',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key'});h.respond=input=>input;h.sleeps=[];
+  h.statusFor=url=>url.includes('deepseek')?200:503;
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,0);assert.deepEqual(h.sleeps,[2000,5000]);
+});
+
+test('network failures and HTTP errors without usage do not block the day under a token limit',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g-key',daily_token_limit:'1000',fallback_deepseek:'false'});h.respond=input=>input;h.usage={total_tokens:10};
+  h.netError=(url,n)=>n<=3;   // three attempts all drop
+  assert.equal(h.run('translate.js','Một.','vi','qaa','chapterContent').code,1);
+  h.status=500;h.netError=null;h.usage=undefined;
+  assert.equal(h.run('translate.js','Hai.','vi','qaa','chapterContent').code,1);
+  h.status=200;h.usage={total_tokens:10};
+  assert.equal(h.run('translate.js','Ba.','vi','qaa','chapterContent').code,0);
+  assert.equal(h.calls.length,7);
+  const stats=h.run('usage.js').data;assert.match(stats,/0 lượt thiếu token; 6 lượt lỗi không có usage/);
+  const ok=host({daily_token_limit:'100'});ok.run('translate.js','One.','vi','qaa','chapterContent');   // success without usage still blocks
+  assert.equal(ok.run('translate.js','Two.','vi','qaa','chapterContent').code,1);
+});
+
+test('a chapter clearly over the output budget is split before sending and the second half gets read-only context',()=>{
+  const h=host({translate_model:'cloudflare-free',cloudflare_account_id:'acc',cloudflare_api_key:'cf'});h.respond=input=>input;
+  const para='Câu chuyện tiếp diễn với nhiều chi tiết. '.repeat(120);
+  const text=[para+'A',para+'B',para+'C',para+'D'].join('\n\n');
+  assert.ok(text.length/2.5>8192*0.8);
+  const result=h.run('translate.js',text,'vi','qaa','chapterContent');
+  assert.equal(result.code,0);assert.equal(result.data,text);
+  assert.ok(h.calls.length>=2 && h.calls.every(c=>(c.body.messages[1].content.length/2.5+200)<=8192*0.8));
+  assert.ok(!h.calls[0].body.messages[0].content.includes('NGỮ CẢNH NGAY TRƯỚC'));
+  assert.ok(h.calls.slice(1).every(c=>c.body.messages[0].content.includes('NGỮ CẢNH NGAY TRƯỚC')));
+  const small=host({translate_model:'cloudflare-free',cloudflare_account_id:'acc',cloudflare_api_key:'cf'});small.respond=input=>input;
+  small.run('translate.js','Ngắn.','vi','qaa','chapterContent');assert.equal(small.calls.length,1);
+});
