@@ -298,15 +298,13 @@ function ceCached(text, options) {
     } catch (e) { return null; }
 }
 
-// Remove every saved edit of one book. Uses the host's clear/delete when present; otherwise blanks each row so it is
-// never served again and takes almost no space. Original chapters, names memory and settings are untouched.
+// Remove every saved edit of one book, row by row with the same (bookId, table, key) shape as get/upsert. The host's
+// bulk clear is deliberately not used: its argument order is undocumented and a wrong guess could wipe the names memory.
+// Without delete, each row is blanked so it is never served again and takes almost no space.
 function ceClearCache(bookId) {
     if (!bookId) return {removed:0, mode:'none'};
     var rows = [], page, offset = 0;
     do { page = localDatabase.list(bookId, CE_TABLE, offset, 500) || []; rows = rows.concat(page); offset += page.length; } while (page.length === 500);
-    if (typeof localDatabase.clear === 'function') {
-        try { if (localDatabase.clear(bookId, CE_TABLE) !== false) return {removed:rows.length, mode:'clear'}; } catch (e) {}
-    }
     var removed = 0, mode = typeof localDatabase['delete'] === 'function' ? 'delete' : 'blank';
     for (var i = 0; i < rows.length; i++) {
         if (!rows[i].value) continue;
