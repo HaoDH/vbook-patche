@@ -129,7 +129,7 @@ function ceImportMemory(bookId) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.2.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.3.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -265,15 +265,57 @@ function ceKey(text, signature) {
     return a.toString(16) + '-' + b.toString(16);
 }
 
+// Fingerprint of (signature, chapter) for cache rows: ceKey's two 32-bit hashes plus two more, i.e. 128 bits, and the
+// row also keeps the input length. Lets a row prove it belongs to this chapter and prompt without storing either.
+function ceRowHash(text, signature) {
+    var input = signature + '\n' + text, c = 0, d = 0;
+    for (var i = 0; i < input.length; i++) {
+        var code = input.charCodeAt(i);
+        c = (code + (c << 6) + (c << 16) - c) >>> 0;   // sdbm
+        d = (d * 31 + code) >>> 0;                      // Java String.hashCode
+    }
+    return ceKey(text, signature) + '-' + c.toString(16) + '-' + d.toString(16);
+}
+
+// Compact cache row (v2): no copy of the source chapter or the full prompt, only their fingerprint and the edit.
+function ceCacheRow(text, options, edited) {
+    return JSON.stringify({v:2, h:ceRowHash(text, options.signature), n:text.length, text:edited});
+}
+
 function ceCached(text, options) {
     if (!options.bookId) return null;
-    var raw = localDatabase.get(options.bookId, CE_TABLE, ceKey(text, options.signature));
+    var key = ceKey(text, options.signature), raw = localDatabase.get(options.bookId, CE_TABLE, key);
     if (!raw) return null;
     try {
         var row = JSON.parse(raw);
-        // Hash collisions cannot return another paragraph or another prompt's result.
-        return row.source === text && row.signature === options.signature && typeof row.text === 'string' && row.text.trim() ? row.text : null;
+        if (!row || typeof row.text !== 'string' || !row.text.trim()) return null;
+        if (row.v === 2) return row.h === ceRowHash(text, options.signature) && row.n === text.length ? row.text : null;
+        // Older rows stored the whole source and prompt; exact match guards against hash collisions.
+        if (row.source !== text || row.signature !== options.signature) return null;
+        // Shrink the old row in place on first use; the result itself is unchanged.
+        try { localDatabase.upsert(options.bookId, CE_TABLE, key, ceCacheRow(text, options, row.text)); } catch (e) {}
+        return row.text;
     } catch (e) { return null; }
+}
+
+// Remove every saved edit of one book. Uses the host's clear/delete when present; otherwise blanks each row so it is
+// never served again and takes almost no space. Original chapters, names memory and settings are untouched.
+function ceClearCache(bookId) {
+    if (!bookId) return {removed:0, mode:'none'};
+    var rows = [], page, offset = 0;
+    do { page = localDatabase.list(bookId, CE_TABLE, offset, 500) || []; rows = rows.concat(page); offset += page.length; } while (page.length === 500);
+    if (typeof localDatabase.clear === 'function') {
+        try { if (localDatabase.clear(bookId, CE_TABLE) !== false) return {removed:rows.length, mode:'clear'}; } catch (e) {}
+    }
+    var removed = 0, mode = typeof localDatabase['delete'] === 'function' ? 'delete' : 'blank';
+    for (var i = 0; i < rows.length; i++) {
+        if (!rows[i].value) continue;
+        try {
+            var ok = mode === 'delete' ? localDatabase['delete'](bookId, CE_TABLE, rows[i].key) : localDatabase.upsert(bookId, CE_TABLE, rows[i].key, '');
+            if (ok !== false) removed++;
+        } catch (e2) {}
+    }
+    return {removed:removed, mode:mode};
 }
 
 function ceDefaultSystemPrompt() {
@@ -514,8 +556,7 @@ function ceEdit(value, options, force) {
         var result = ceChapterRequest(body, options);
         result.text = ceKeepHeading(text, result.text);
         if (options.bookId) {
-            var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
-                JSON.stringify({source:text,signature:options.signature,text:result.text}));
+            var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature), ceCacheRow(text, options, result.text));
             if (saved === false) throw new Error('Không lưu được bộ nhớ nguyên chương trên máy.');
         }
         ceRemember(result.terms, text, result.text, options);

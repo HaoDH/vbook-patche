@@ -6,6 +6,12 @@ Giữ nguyên dòng tiêu đề chương, chỉ gửi thân chương cho AI. Cac
 
 Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận; **Lỗi / thống kê AI** không gọi API. Cần cập nhật cả APK và extension để dùng. Bản dịch được app lưu vào kho chương và đánh dấu dịch sau khi ghi thành công, giữ bản gốc. Không gỡ extension để cập nhật.
 
+## Cache gọn và chi phí DeepSeek 1.9.0
+
+- Bản biên tập lưu trên máy không còn chứa bản sao chương gốc và prompt, chỉ còn dấu vân tay 128-bit cùng độ dài chương. Cache cũ vẫn dùng được và tự thu gọn ở lần đọc đầu tiên, không gọi AI lại.
+- Hành động mới **Dọn cache truyện này**: xóa các bản biên tập đã lưu của truyện đang mở. Chương gốc, bộ nhớ tên, cấu hình và API key được giữ. Đọc lại sẽ gọi AI.
+- Thống kê ước tính chi phí DeepSeek bằng USD theo bảng giá niêm yết (kiểm tra ngày 2026-11-30): có tính giá token trùng cache và giờ cao điểm/thấp điểm. Đây chỉ là ước tính, không phải hóa đơn. Nếu API tự báo chi phí thì dùng số của API.
+
 ## Chất lượng biên tập 1.8.0
 
 - Bộ nhớ tự học lưu cả cách viết: AI trả `[loại, dạng convert, dạng đã dùng]`, nên tên được học theo đúng dạng đã biên tập. Phản hồi kiểu cũ vẫn dùng được.
@@ -24,13 +30,13 @@ Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận;
 - Lỗi mạng hoặc lỗi HTTP không có usage được ghi là "lượt lỗi", không còn khóa giới hạn token cả ngày. Lượt thành công mà thiếu usage vẫn dừng như trước.
 - Chương rõ ràng vượt ngân sách đầu ra của nguồn (vd Cloudflare 8192 token) được chia đôi trước khi gửi, tránh trả tiền cho kết quả bị cắt. Nửa sau nhận đoạn cuối nửa trước làm ngữ cảnh để giữ tên và xưng hô.
 
-# DeepSeek – Biên tập truyện convert 1.8.0
+# DeepSeek – Biên tập truyện convert 1.9.0
 
 Biên tập bản convert tiếng Việt thành tiếng Việt tự nhiên bằng DeepSeek, Gemini, OpenRouter, Groq, Cloudflare, API tương thích hoặc model trên PC qua LAN. Gửi nguyên chương để AI có đủ ngữ cảnh và tự sửa ngắt dòng; không ép giữ số đoạn.
 
 ## Cập nhật trong vBook
 
-Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **26**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
+Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **27**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
 
 URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 

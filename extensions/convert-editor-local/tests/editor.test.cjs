@@ -214,3 +214,10 @@ test('local model gets few-shot examples by default and the connection check use
   const down=host();down.status=500;assert.equal(down.run('test-connection.js').code,1);
   assert.ok(c.run('action.js').data.test_connection);
 });
+
+test('local cache rows are compact and clear-cache drops only saved edits',()=>{
+  const h=host();h.rawContent='Đã sửa.';h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
+  const key=[...h.rows.keys()].find(k=>k.includes('|edited_chapters|'));assert.equal(JSON.parse(h.rows.get(key)).v,2);
+  assert.match(h.run('clear-cache.js').data,/Đã xóa 1/);h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(h.calls.length,2);
+  assert.ok(h.run('action.js').data.clear_cache);
+});

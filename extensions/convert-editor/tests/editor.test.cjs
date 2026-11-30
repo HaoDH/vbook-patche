@@ -107,7 +107,7 @@ test('model, prompt and book changes cannot reuse the wrong full chapter',()=>{
 
 test('corrupt cache and exact-input collisions do not display another chapter',()=>{
   const h=host();h.run('translate.js','Nội dung.','vi','qaa','chapterContent');
-  const key=[...h.rows.keys()].find(k=>k.includes('|edited_chapters|'));const row=JSON.parse(h.rows.get(key));row.source='Sai chương';h.rows.set(key,JSON.stringify(row));
+  const key=[...h.rows.keys()].find(k=>k.includes('|edited_chapters|'));const row=JSON.parse(h.rows.get(key));row.h='0-0-0-0';h.rows.set(key,JSON.stringify(row));
   h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(h.calls.length,2);
   h.rows.set(key,'broken');h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(h.calls.length,3);
 });
@@ -729,8 +729,62 @@ test('shared helpers stay byte-identical with the Local extension',()=>{
   function v(s,name){const m=new RegExp('^var '+name+' = [\\s\\S]*?;\\n(?=\\n|\\S)','m').exec(s);assert.ok(m,name);return m[0];}
   for(const name of ['ceLoadMemory','ceHasTerm','ceCountTerm','ceMemoryContext','ceTermOk','ceRemember','ceExportMemory','ceImportMemory','ceConfig','ceBook',
     'ceStylePrompt','cePlainText','ceKey','ceCached','ceDefaultSystemPrompt','cePrompt','ceError','ceCheckOutput','ceFewShot','ceTemperature','ceSplitText',
-    'ceAcquire','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary'])
+    'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary'])
     assert.equal(fn(local,name),fn(cloud,name),'diverged: '+name+' — apply the same change to both extensions');
   for(const name of ['CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
     assert.equal(v(local,name),v(cloud,name),'diverged: '+name);
+});
+
+test('new cache rows store no source or prompt copy',()=>{
+  const h=host();h.respond=input=>input;const text='Chương dài. '.repeat(500).trim();
+  h.run('translate.js',text,'vi','qaa','chapterContent');
+  const key=[...h.rows.keys()].find(k=>k.includes('|edited_chapters|'));const row=JSON.parse(h.rows.get(key));
+  assert.equal(row.v,2);assert.equal(row.source,undefined);assert.equal(row.signature,undefined);assert.equal(row.n,text.length);
+  assert.ok(h.rows.get(key).length<text.length*1.2);
+  // a 1.8-style row from a different prompt is not served; the fresh result replaces it in compact form
+  h.rows.set(key,JSON.stringify({source:text,signature:'x',text:'cũ'}));h.run('translate.js',text,'vi','qaa','chapterContent');assert.equal(h.calls.length,2);
+  assert.equal(JSON.parse(h.rows.get(key)).v,2);
+});
+
+test('legacy full rows with the matching signature are served without an API call',()=>{
+  const h=host();h.respond=input=>input;h.run('translate.js','Một chương.','vi','qaa','chapterContent');
+  const key=[...h.rows.keys()].find(k=>k.includes('|edited_chapters|'));
+  let captured;
+  // Recover the signature by making ceCacheRow visible: run a tiny script in the same context.
+  fs.writeFileSync(path.join(root,'__sig.js'),"load('common.js');function execute(){return ceSettings().signature;}");
+  try{captured=h.run('__sig.js');}finally{fs.unlinkSync(path.join(root,'__sig.js'));}
+  h.rows.set(key,JSON.stringify({source:'Một chương.',signature:captured,text:'Bản cũ.'}));
+  assert.equal(h.run('translate.js','Một chương.','vi','qaa','chapterContent').data,'Bản cũ.');assert.equal(h.calls.length,1);
+  assert.equal(JSON.parse(h.rows.get(key)).v,2);
+  assert.equal(h.run('translate.js','Một chương.','vi','qaa','chapterContent').data,'Bản cũ.');assert.equal(h.calls.length,1);
+});
+
+test('clear-cache removes only this book\'s saved edits and is offered as an action',()=>{
+  const h=host();h.respond=input=>input;h.terms=[['character','Lâm Phàm']];
+  h.run('translate.js','Lâm Phàm đi.','vi','qaa','chapterContent');h.book='book-2';h.run('translate.js','Khác.','vi','qaa','chapterContent');h.book='book-1';
+  const r=h.run('clear-cache.js');assert.equal(r.code,0);assert.match(r.data,/Đã xóa 1/);
+  h.run('translate.js','Lâm Phàm đi.','vi','qaa','chapterContent');assert.equal(h.calls.length,3);
+  assert.ok(h.rows.has('book-1|ce_characters|Lâm Phàm'));
+  h.book='book-2';h.run('translate.js','Khác.','vi','qaa','chapterContent');assert.equal(h.calls.length,3);
+  const empty=host();assert.match(empty.run('clear-cache.js').data,/chưa có/);
+  assert.ok(h.run('action.js').data.clear_cache);
+});
+
+test('DeepSeek cost is estimated from list prices with cache-hit tokens; reported cost still wins',()=>{
+  const h=host();h.respond=input=>input;h.usage={prompt_tokens:1000000,prompt_cache_hit_tokens:400000,prompt_cache_miss_tokens:600000,completion_tokens:500000,total_tokens:1500000};
+  h.run('translate.js','Một.','vi','qaa','chapterContent');
+  const row=[...h.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v))[0];
+  const peak=0.4*0.006+0.6*0.3+0.5*1.2;assert.ok([peak,peak/2].some(x=>Math.abs(row.estimate-x)<1e-9),String(row.estimate));
+  assert.equal(row.model,'deepseek-flash');assert.equal(row.cost,null);
+  assert.match(h.run('usage.js').data,/ước tính ~\$0\.\d+ cho 1 lượt DeepSeek/);
+  const pro=host({translate_model:'deepseek-v4-pro'});pro.respond=input=>input;pro.usage={prompt_tokens:100,completion_tokens:100,total_tokens:200};
+  pro.run('translate.js','Một.','vi','qaa','chapterContent');
+  const prow=[...pro.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v))[0];
+  assert.ok([(100*1.32+100*3.96)/1e6,(100*1.32+100*3.96)/2e6].some(x=>Math.abs(prow.estimate-x)<1e-12));
+  const reported=host();reported.respond=input=>input;reported.usage={prompt_tokens:1,completion_tokens:1,total_tokens:2,cost:0.5};
+  reported.run('translate.js','Một.','vi','qaa','chapterContent');
+  const rrow=[...reported.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v))[0];assert.equal(rrow.estimate,null);
+  const free=host({translate_model:'gemini-flash-lite',gemini_api_key:'g'});free.respond=input=>input;free.usage={prompt_tokens:5,completion_tokens:5,total_tokens:10};
+  free.run('translate.js','Một.','vi','qaa','chapterContent');
+  assert.equal([...free.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v))[0].estimate,null);
 });

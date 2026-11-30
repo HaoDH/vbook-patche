@@ -129,7 +129,7 @@ function ceImportMemory(bookId) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.8.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.9.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -320,15 +320,57 @@ function ceKey(text, signature) {
     return a.toString(16) + '-' + b.toString(16);
 }
 
+// Fingerprint of (signature, chapter) for cache rows: ceKey's two 32-bit hashes plus two more, i.e. 128 bits, and the
+// row also keeps the input length. Lets a row prove it belongs to this chapter and prompt without storing either.
+function ceRowHash(text, signature) {
+    var input = signature + '\n' + text, c = 0, d = 0;
+    for (var i = 0; i < input.length; i++) {
+        var code = input.charCodeAt(i);
+        c = (code + (c << 6) + (c << 16) - c) >>> 0;   // sdbm
+        d = (d * 31 + code) >>> 0;                      // Java String.hashCode
+    }
+    return ceKey(text, signature) + '-' + c.toString(16) + '-' + d.toString(16);
+}
+
+// Compact cache row (v2): no copy of the source chapter or the full prompt, only their fingerprint and the edit.
+function ceCacheRow(text, options, edited) {
+    return JSON.stringify({v:2, h:ceRowHash(text, options.signature), n:text.length, text:edited});
+}
+
 function ceCached(text, options) {
     if (!options.bookId) return null;
-    var raw = localDatabase.get(options.bookId, CE_TABLE, ceKey(text, options.signature));
+    var key = ceKey(text, options.signature), raw = localDatabase.get(options.bookId, CE_TABLE, key);
     if (!raw) return null;
     try {
         var row = JSON.parse(raw);
-        // Hash collisions cannot return another paragraph or another prompt's result.
-        return row.source === text && row.signature === options.signature && typeof row.text === 'string' && row.text.trim() ? row.text : null;
+        if (!row || typeof row.text !== 'string' || !row.text.trim()) return null;
+        if (row.v === 2) return row.h === ceRowHash(text, options.signature) && row.n === text.length ? row.text : null;
+        // Older rows stored the whole source and prompt; exact match guards against hash collisions.
+        if (row.source !== text || row.signature !== options.signature) return null;
+        // Shrink the old row in place on first use; the result itself is unchanged.
+        try { localDatabase.upsert(options.bookId, CE_TABLE, key, ceCacheRow(text, options, row.text)); } catch (e) {}
+        return row.text;
     } catch (e) { return null; }
+}
+
+// Remove every saved edit of one book. Uses the host's clear/delete when present; otherwise blanks each row so it is
+// never served again and takes almost no space. Original chapters, names memory and settings are untouched.
+function ceClearCache(bookId) {
+    if (!bookId) return {removed:0, mode:'none'};
+    var rows = [], page, offset = 0;
+    do { page = localDatabase.list(bookId, CE_TABLE, offset, 500) || []; rows = rows.concat(page); offset += page.length; } while (page.length === 500);
+    if (typeof localDatabase.clear === 'function') {
+        try { if (localDatabase.clear(bookId, CE_TABLE) !== false) return {removed:rows.length, mode:'clear'}; } catch (e) {}
+    }
+    var removed = 0, mode = typeof localDatabase['delete'] === 'function' ? 'delete' : 'blank';
+    for (var i = 0; i < rows.length; i++) {
+        if (!rows[i].value) continue;
+        try {
+            var ok = mode === 'delete' ? localDatabase['delete'](bookId, CE_TABLE, rows[i].key) : localDatabase.upsert(bookId, CE_TABLE, rows[i].key, '');
+            if (ok !== false) removed++;
+        } catch (e2) {}
+    }
+    return {removed:removed, mode:mode};
 }
 
 function ceDefaultSystemPrompt() {
@@ -645,8 +687,7 @@ function ceEdit(value, options, force) {
         var result = ceChapterRequest(body, options);
         result.text = ceKeepHeading(text, result.text);
         if (options.bookId) {
-            var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
-                JSON.stringify({source:text,signature:options.signature,text:result.text}));
+            var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature), ceCacheRow(text, options, result.text));
             if (saved === false) throw new Error('Không lưu được bộ nhớ nguyên chương trên máy.');
         }
         ceRemember(result.terms, text, result.text, options);
@@ -675,7 +716,32 @@ function ceTitle(item) {
 }
 
 var CE_USAGE_TABLE='ce_usage';
+// DeepSeek list prices, USD per 1M tokens, from api-docs.deepseek.com/quick_start/pricing (checked 2026-11-30).
+// Peak hours (UTC, Mon–Fri) cost double. The API reports no money, so this is only an estimate for the stats screen.
+var CE_DEEPSEEK_PRICES = {
+    'deepseek-flash':  {hit:0.006, miss:0.3,  output:1.2},
+    'deepseek-v4-pro': {hit:0.044, miss:1.32, output:3.96}
+};
+var CE_DEEPSEEK_PEAK_UTC = [[1,4],[6,10]];
+function ceDeepSeekPeak(date) {
+    var day = date.getUTCDay(), hour = date.getUTCHours();
+    if (day === 0 || day === 6) return false;
+    for (var i = 0; i < CE_DEEPSEEK_PEAK_UTC.length; i++) if (hour >= CE_DEEPSEEK_PEAK_UTC[i][0] && hour < CE_DEEPSEEK_PEAK_UTC[i][1]) return true;
+    return false;
+}
+// Estimated USD for one DeepSeek call from its usage block, or null when the model or token counts are unknown.
+// Cache-hit input is far cheaper; without the hit/miss split all input is priced as a miss (upper bound).
+function ceEstimateCost(model, usage, date) {
+    var price = CE_DEEPSEEK_PRICES[model];
+    if (!price || !usage) return null;
+    var output = ceUsageNumber(usage.completion_tokens), hit = ceUsageNumber(usage.prompt_cache_hit_tokens), miss = ceUsageNumber(usage.prompt_cache_miss_tokens);
+    if (hit === null && miss === null) { miss = ceUsageNumber(usage.prompt_tokens); hit = 0; }
+    if (output === null || miss === null) return null;
+    var factor = ceDeepSeekPeak(date || new Date()) ? 1 : 0.5;
+    return Math.round(((hit || 0) * price.hit + miss * price.miss + output * price.output) * factor) / 1e6;
+}
 function ceUsageDay() { var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function ceMoney(n) { return n >= 1 ? n.toFixed(2) : n >= 0.01 ? n.toFixed(3) : n.toFixed(4); }
 function ceUsageNumber(n) { return typeof n==='number' && isFinite(n) && n>=0 ? n : null; }
 function ceUsageTotals(bookId,today) {
     var rows=[], page, offset=0, totals={}, day=ceUsageDay();
@@ -683,10 +749,11 @@ function ceUsageTotals(bookId,today) {
     for(var i=0;i<rows.length;i++) {
         var r; try { r=JSON.parse(rows[i].value); } catch(e) { continue; }
         if (!r || typeof r.day!=='string' || typeof r.provider!=='string' || bookId!==null && r.book!==bookId || today && r.day!==day) continue;
-        var key=r.day+' / '+r.provider, t=totals[key] || (totals[key]={requests:0,tokens:0,input:0,output:0,missing:0,failed:0,cost:0,costMissing:0});
+        var key=r.day+' / '+r.provider, t=totals[key] || (totals[key]={requests:0,tokens:0,input:0,output:0,missing:0,failed:0,cost:0,costMissing:0,estimate:0,estimated:0});
         t.requests++; if(r.failed===true && ceUsageNumber(r.tokens)===null){t.failed++;continue;} var input=ceUsageNumber(r.input),output=ceUsageNumber(r.output),tokens=ceUsageNumber(r.tokens),cost=ceUsageNumber(r.cost);
         if(input!==null)t.input+=input; if(output!==null)t.output+=output; if(tokens===null)t.missing++;else t.tokens+=tokens;
-        if(cost===null)t.costMissing++;else t.cost+=cost;
+        var estimate=ceUsageNumber(r.estimate);
+        if(cost!==null)t.cost+=cost;else if(estimate!==null){t.estimate+=estimate;t.estimated++;}else t.costMissing++;
     } return totals;
 }
 function ceSpendCheck(ctx) {
@@ -701,7 +768,7 @@ function ceSpendCheck(ctx) {
 }
 // No text, endpoint or API key is stored in the usage ledger.
 function ceUsageStart(ctx,bookId) {
-    var entry={key:String(new Date().getTime())+'-'+String(Math.random()).slice(2),row:{day:ceUsageDay(),book:String(bookId||''),provider:ctx.provider,input:null,output:null,tokens:null,cost:null}};
+    var entry={key:String(new Date().getTime())+'-'+String(Math.random()).slice(2),row:{day:ceUsageDay(),book:String(bookId||''),provider:ctx.provider,model:ctx.provider==='deepseek'?ctx.remote:'',input:null,output:null,tokens:null,cost:null,estimate:null}};
     if(localDatabase.upsert('',CE_USAGE_TABLE,entry.key,JSON.stringify(entry.row))===false)throw ceError('Không lưu được thống kê; chưa gọi AI.',false);
     return entry;
 }
@@ -709,6 +776,7 @@ function ceUsageFinish(entry,usage,failed) {
     var r=entry.row; usage=usage||{}; r.failed=!!failed; r.input=ceUsageNumber(usage.prompt_tokens);r.output=ceUsageNumber(usage.completion_tokens);r.tokens=ceUsageNumber(usage.total_tokens);
     if(r.tokens===null && r.input!==null && r.output!==null)r.tokens=r.input+r.output;
     r.cost=ceUsageNumber(usage.cost);
+    r.estimate=r.provider==='deepseek' && r.cost===null ? ceEstimateCost(r.model,usage) : null;
     if(localDatabase.upsert('',CE_USAGE_TABLE,entry.key,JSON.stringify(r))===false)throw ceError('Đã gọi AI nhưng không cập nhật được usage; lượt được ghi là chưa rõ.',false);
 }
 function ceReeditTarget(chapters) {
@@ -749,9 +817,9 @@ function ceNativeUsage() {
     var book=ceBook(),groups=[{name:'Hôm nay trên máy',id:null,today:true}];
     if(book && book.id)groups.push({name:'Truyện này (đã ghi nhận)',id:String(book.id),today:false});
     var lines=[ceLastErrorSummary()];
-    for(var i=0;i<groups.length;i++) {var totals=ceUsageTotals(groups[i].id,groups[i].today),requests=0,tokens=0,missing=0,failed=0;
-        for(var key in totals){requests+=totals[key].requests;tokens+=totals[key].tokens;missing+=totals[key].missing;failed+=totals[key].failed;}
-        lines.push(groups[i].name+': '+requests+' lượt; '+tokens+' token đã báo; '+missing+' lượt thiếu usage'+(failed?'; '+failed+' lượt lỗi không có usage':'')+'.');
+    for(var i=0;i<groups.length;i++) {var totals=ceUsageTotals(groups[i].id,groups[i].today),requests=0,tokens=0,missing=0,failed=0,estimate=0;
+        for(var key in totals){requests+=totals[key].requests;tokens+=totals[key].tokens;missing+=totals[key].missing;failed+=totals[key].failed;estimate+=totals[key].estimate;}
+        lines.push(groups[i].name+': '+requests+' lượt; '+tokens+' token đã báo; '+missing+' lượt thiếu usage'+(failed?'; '+failed+' lượt lỗi không có usage':'')+(estimate?'; DeepSeek ước tính ~$'+ceMoney(estimate):'')+'.');
     }
     lines.push('Hạn mức ngày: '+ceConfig('daily_request_limit','0')+' lượt / '+ceConfig('daily_token_limit','0')+' token (0 = không giới hạn). Không phải hóa đơn.');
     return lines.join('\n');
