@@ -34453,6 +34453,17 @@
     "baseSha256": "84856c1a5f2dc37be242488b3746523aa06b4316aa8fc8067aae930c1266d2b8",
     "edits": [
       {
+        "start": 1180,
+        "end": 1181,
+        "old": [
+          "\n"
+        ],
+        "new": [
+          "\n",
+          "    invoke-static {p3, p4}, Lhaodh/SpeechPrefetch;->chapter(Ljava/lang/Object;I)V\n"
+        ]
+      },
+      {
         "start": 1730,
         "end": 1731,
         "old": [
