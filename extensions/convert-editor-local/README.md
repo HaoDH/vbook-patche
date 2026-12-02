@@ -1,3 +1,13 @@
+## Nâng cấp 1.4.0 (metadata 10)
+
+Đồng bộ từ bản cloud 1.10.0. Không cần gỡ extension; cache và bộ nhớ tên được giữ nguyên.
+
+- **Chế độ dễ nghe (TTS)**, bật mặc định: khi hiển thị, gộp dấu …/!!!/???, bỏ dòng kẻ trang trí và emoji, đổi dấu câu/ngoặc Trung sang dấu Việt, đọc `%`, `3~5`, `km/kg/cm/mm` và số La Mã sau tầng/cấp/quyển. Cache vẫn giữ bản gốc của model.
+- **Model trả văn bản thuần** (mặc định bật): dễ hơn cho model nhỏ, hết lỗi “trả sai JSON”. Vẫn nhận kiểu JSON cũ. Khi bật, JSON mode không được gửi.
+- **Giữ mạch giữa các chương**: chương có số nhận khoảng 600 ký tự cuối chương trước làm ngữ cảnh chỉ đọc; nửa sau của chương bị chia đôi cũng nhận đoạn cuối nửa đầu.
+- **Chuẩn hóa tên sau biên tập**: tên trong bộ nhớ còn sót dạng convert được thay bằng dạng đã lưu.
+- **Prompt cố định đứng trước**: server local (llama.cpp, LM Studio) dùng lại phần đầu prompt đã xử lý, chương sau bắt đầu nhanh hơn.
+
 ## Giữ tên chương
 
 Giữ nguyên dòng tiêu đề chương, chỉ gửi thân chương cho AI. Cache cũ vẫn dùng được; không cần xóa dữ liệu hoặc API key.
