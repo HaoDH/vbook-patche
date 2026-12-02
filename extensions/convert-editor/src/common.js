@@ -129,7 +129,7 @@ function ceImportMemory(bookId) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.10.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.10.1';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -1017,24 +1017,73 @@ function ceEstimateCost(model, usage, date) {
     var output = ceUsageNumber(usage.completion_tokens), hit = ceUsageNumber(usage.prompt_cache_hit_tokens), miss = ceUsageNumber(usage.prompt_cache_miss_tokens);
     if (hit === null && miss === null) { miss = ceUsageNumber(usage.prompt_tokens); hit = 0; }
     if (output === null || miss === null) return null;
-    var factor = ceDeepSeekPeak(date || new Date()) ? 1 : 0.5;
+    // date 'peak' prices at the full (peak) rate: an upper bound for old rows whose time of day was not recorded.
+    var factor = date === 'peak' || ceDeepSeekPeak(date instanceof Date ? date : new Date()) ? 1 : 0.5;
     return Math.round(((hit || 0) * price.hit + miss * price.miss + output * price.output) * factor) / 1e6;
 }
 function ceUsageDay() { var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function ceMoney(n) { return n >= 1 ? n.toFixed(2) : n >= 0.01 ? n.toFixed(3) : n.toFixed(4); }
 function ceUsageNumber(n) { return typeof n==='number' && isFinite(n) && n>=0 ? n : null; }
-function ceUsageTotals(bookId,today) {
-    var rows=[], page, offset=0, totals={}, day=ceUsageDay();
+function ceUsageRows() {
+    var rows=[], page, offset=0, out=[];
     do { page=localDatabase.list('',CE_USAGE_TABLE,offset,500)||[]; rows=rows.concat(page); offset+=page.length; } while(page.length===500);
+    for(var i=0;i<rows.length;i++) { var r; try { r=JSON.parse(rows[i].value); } catch(e) { continue; } if(r && typeof r.day==='string' && typeof r.provider==='string')out.push(r); }
+    return out;
+}
+// Totals per "day / provider". ok = finished with token usage, missing = finished without usage, failed = error without usage.
+// DeepSeek rows from before the cost estimate existed are priced from their recorded tokens at the peak rate (upper bound).
+function ceUsageTotals(bookId,today,rows) {
+    var totals={}, day=ceUsageDay();
+    rows=rows||ceUsageRows();
     for(var i=0;i<rows.length;i++) {
-        var r; try { r=JSON.parse(rows[i].value); } catch(e) { continue; }
-        if (!r || typeof r.day!=='string' || typeof r.provider!=='string' || bookId!==null && r.book!==bookId || today && r.day!==day) continue;
-        var key=r.day+' / '+r.provider, t=totals[key] || (totals[key]={requests:0,tokens:0,input:0,output:0,missing:0,failed:0,cost:0,costMissing:0,estimate:0,estimated:0});
+        var r=rows[i];
+        if (bookId!==null && r.book!==bookId || today && r.day!==day) continue;
+        var key=r.day+' / '+r.provider, t=totals[key] || (totals[key]={day:r.day,provider:r.provider,requests:0,ok:0,tokens:0,input:0,output:0,missing:0,failed:0,cost:0,costMissing:0,estimate:0,estimated:0,upper:0});
         t.requests++; if(r.failed===true && ceUsageNumber(r.tokens)===null){t.failed++;continue;} var input=ceUsageNumber(r.input),output=ceUsageNumber(r.output),tokens=ceUsageNumber(r.tokens),cost=ceUsageNumber(r.cost);
-        if(input!==null)t.input+=input; if(output!==null)t.output+=output; if(tokens===null)t.missing++;else t.tokens+=tokens;
+        if(input!==null)t.input+=input; if(output!==null)t.output+=output; if(tokens===null)t.missing++;else {t.tokens+=tokens;t.ok++;}
         var estimate=ceUsageNumber(r.estimate);
+        if(estimate===null && cost===null && r.provider==='deepseek' && input!==null && output!==null) {
+            estimate=ceEstimateCost(CE_DEEPSEEK_PRICES[r.model]?r.model:'deepseek-flash',{prompt_tokens:input,completion_tokens:output},'peak');
+            if(estimate!==null)t.upper++;
+        }
         if(cost!==null)t.cost+=cost;else if(estimate!==null){t.estimate+=estimate;t.estimated++;}else t.costMissing++;
     } return totals;
+}
+var CE_PROVIDER_SHORT={deepseek:'DeepSeek',gemini:'Gemini',openrouter:'OpenRouter',groq:'Groq',cloudflare:'Cloudflare',custom:'Tùy chỉnh',lan:'PC LAN',local:'Local'};
+function ceThousands(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+// One provider's numbers in a short phrase: "DeepSeek 11 lượt (10 xong, 1 thiếu usage), 52.587 token, ~$0.011".
+function ceUsagePhrase(t) {
+    var parts=[t.ok+' xong'];
+    if(t.missing)parts.push(t.missing+' thiếu usage');
+    if(t.failed)parts.push(t.failed+' lỗi');
+    var money=t.estimate?', ~$'+ceMoney(t.estimate)+(t.upper?' (≤)':''):'';
+    return (CE_PROVIDER_SHORT[t.provider]||t.provider)+' '+t.requests+' lượt ('+parts.join(', ')+'), '+ceThousands(t.tokens)+' token'+(t.cost?', API báo '+t.cost:'')+money;
+}
+function ceSum(list) {
+    var s={provider:'',requests:0,ok:0,tokens:0,missing:0,failed:0,cost:0,estimate:0,upper:0};
+    for(var i=0;i<list.length;i++)for(var k in s)if(k!=='provider')s[k]+=list[i][k]||0;
+    return s;
+}
+// Compact report: one line per day (newest first, at most 14 days), then totals for all days and for this story.
+function ceUsageReport(bookId) {
+    var rows=ceUsageRows(),all=ceUsageTotals(null,false,rows),byDay={},days=[],lines=[];
+    for(var key in all){var t=all[key];if(!byDay[t.day]){byDay[t.day]=[];days.push(t.day);}byDay[t.day].push(t);}
+    days.sort().reverse();
+    lines.push('Thống kê trên máy, không phải hóa đơn. Tiền là ước tính DeepSeek theo bảng giá; (≤) = lượt cũ chưa ghi giờ, tính theo giá cao điểm.');
+    if(!days.length)lines.push('Chưa ghi nhận lượt gọi.');
+    for(var d=0;d<days.length && d<14;d++) {
+        var list=byDay[days[d]].sort(function(a,b){return b.requests-a.requests;}),phrases=[];
+        for(var j=0;j<list.length;j++)phrases.push(ceUsagePhrase(list[j]));
+        lines.push(days[d].slice(8,10)+'/'+days[d].slice(5,7)+': '+phrases.join(' · '));
+    }
+    if(days.length>14)lines.push('(còn '+(days.length-14)+' ngày cũ hơn, đã tính vào tổng)');
+    function total(name,totals){var list=[];for(var k in totals)list.push(totals[k]);var s=ceSum(list);
+        lines.push(name+': '+s.requests+' lượt, '+s.ok+' xong, '+s.failed+' lỗi'+(s.missing?', '+s.missing+' thiếu usage':'')+', '+ceThousands(s.tokens)+' token'+(s.estimate?', DeepSeek ~$'+ceMoney(s.estimate)+(s.upper?' (≤)':'')+(s.ok?' (~$'+ceMoney(s.estimate/Math.max(1,s.ok))+'/lượt xong)':''):'')+'.');}
+    total('Tổng',all);
+    if(bookId)total('Truyện này',ceUsageTotals(bookId,false,rows));
+    lines.push('Giờ cao điểm DeepSeek (giá gấp đôi): '+cePeakLabel()+'. Bây giờ: '+(ceDeepSeekPeak(new Date())?'cao điểm':'thấp điểm')+'.');
+    lines.push('Giới hạn hôm nay: '+ceConfig('daily_request_limit','0')+' lượt / '+ceConfig('daily_token_limit','0')+' token (0 = không giới hạn).');
+    return lines.join('\n');
 }
 function ceSpendCheck(ctx) {
     if ((ctx.provider==='deepseek' || ctx.provider==='custom' || ctx.provider==='openrouter' && ctx.remote!=='openrouter/free' && !/:free$/.test(ctx.remote)) && ceConfig('allow_paid','false')!=='true')
@@ -1099,7 +1148,7 @@ function ceNativeUsage() {
     var lines=[ceLastErrorSummary()];
     for(var i=0;i<groups.length;i++) {var totals=ceUsageTotals(groups[i].id,groups[i].today),requests=0,tokens=0,missing=0,failed=0,estimate=0;
         for(var key in totals){requests+=totals[key].requests;tokens+=totals[key].tokens;missing+=totals[key].missing;failed+=totals[key].failed;estimate+=totals[key].estimate;}
-        lines.push(groups[i].name+': '+requests+' lượt; '+tokens+' token đã báo; '+missing+' lượt thiếu usage'+(failed?'; '+failed+' lượt lỗi không có usage':'')+(estimate?'; DeepSeek ước tính ~$'+ceMoney(estimate):'')+'.');
+        lines.push(groups[i].name+': '+requests+' lượt; '+ceThousands(tokens)+' token đã báo; '+missing+' lượt thiếu usage'+(failed?'; '+failed+' lượt lỗi':'')+(estimate?'; DeepSeek ước tính ~$'+ceMoney(estimate):'')+'.');
     }
     lines.push('Hạn mức ngày: '+ceConfig('daily_request_limit','0')+' lượt / '+ceConfig('daily_token_limit','0')+' token (0 = không giới hạn). Không phải hóa đơn.');
     return lines.join('\n');
