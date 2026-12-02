@@ -1,3 +1,19 @@
+## Nâng cấp 1.10.0
+
+Không cần gỡ extension; cache, API key và bộ nhớ tên được giữ nguyên.
+
+- **Chế độ dễ nghe (TTS)**, bật mặc định ở cấu hình cơ bản: khi hiển thị, gộp dấu …/!!!/???, bỏ dòng kẻ trang trí và emoji, đổi dấu câu/ngoặc Trung sang dấu Việt, đọc `%`, `3~5`, `km/kg/cm/mm` và số La Mã sau tầng/cấp/quyển. Chỉ xử lý lúc hiển thị, cache vẫn giữ nguyên bản AI.
+- **Giảm suy nghĩ của model**: Gemini Flash và Groq gpt-oss gửi `reasoning_effort=low`, Groq Qwen3 gửi `none`, tiết kiệm hạn mức free và nhanh hơn. Gemini Flash-Lite và DeepSeek không đổi. Model nào từ chối tham số sẽ tự gửi lại không kèm. Chỉnh ở mục nâng cao.
+- **Prompt thân thiện với cache DeepSeek**: phần cố định đứng trước, bộ nhớ tên và ngữ cảnh của từng chương đứng sau để nhiều token tính giá cache hơn.
+- **AI trả văn bản thuần** (mặc định bật): không bọc cả chương trong JSON nên bớt token và hết lỗi “trả sai JSON”. Tên học được nằm sau dòng `@@TERMS@@`. Vẫn nhận kiểu JSON cũ; chữ ký cache không đổi.
+- **Giữ mạch giữa các chương**: chương có số (Chương 12…) nhận khoảng 600 ký tự cuối của chương trước đã biên tập làm ngữ cảnh chỉ đọc.
+- **Chuẩn hóa tên sau biên tập**: tên nhân vật/địa điểm trong bộ nhớ còn sót dạng convert được thay bằng dạng đã lưu, không gọi AI thêm.
+- **Danh sách model, giá và giờ cao điểm cập nhật từ xa**: mỗi ngày tải `catalog.json` trong repo (không gửi dữ liệu nào), kiểm tra chặt; tắt được ở mục nâng cao.
+- **Giờ cao điểm DeepSeek**: thống kê cho biết giờ cao điểm theo giờ máy và hiện đang cao hay thấp điểm. Tùy chọn chặn hành động Chuẩn bị N chương bằng DeepSeek trong giờ cao điểm (APK cũ).
+- **Gộp chương ngắn** khi Chuẩn bị N chương (APK cũ): tối đa 4 chương ≤ 3000 ký tự trong 1 lượt; sai dấu chương thì tự làm lại từng chương.
+- **Soát lại chương nghi lỗi** (tắt mặc định): bản biên tập ngắn hơn 70% hoặc dài hơn 150% bản gốc được soát thêm 1 lượt; lỗi thì giữ bản nháp.
+- Kiểm thử tự động chạy trên GitHub cho mỗi thay đổi trong `extensions/`.
+
 ## Giữ tên chương
 
 Giữ nguyên dòng tiêu đề chương, chỉ gửi thân chương cho AI. Cache cũ vẫn dùng được; không cần xóa dữ liệu hoặc API key.
@@ -30,13 +46,13 @@ Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận;
 - Lỗi mạng hoặc lỗi HTTP không có usage được ghi là "lượt lỗi", không còn khóa giới hạn token cả ngày. Lượt thành công mà thiếu usage vẫn dừng như trước.
 - Chương rõ ràng vượt ngân sách đầu ra của nguồn (vd Cloudflare 8192 token) được chia đôi trước khi gửi, tránh trả tiền cho kết quả bị cắt. Nửa sau nhận đoạn cuối nửa trước làm ngữ cảnh để giữ tên và xưng hô.
 
-# DeepSeek – Biên tập truyện convert 1.9.0
+# DeepSeek – Biên tập truyện convert 1.10.0
 
 Biên tập bản convert tiếng Việt thành tiếng Việt tự nhiên bằng DeepSeek, Gemini, OpenRouter, Groq, Cloudflare, API tương thích hoặc model trên PC qua LAN. Gửi nguyên chương để AI có đủ ngữ cảnh và tự sửa ngắt dòng; không ép giữ số đoạn.
 
 ## Cập nhật trong vBook
 
-Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **27**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
+Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **28**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
 
 URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 

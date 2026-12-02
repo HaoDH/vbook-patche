@@ -36,6 +36,15 @@ function execute() {
         request_timeout:{title:'Thời gian chờ mỗi chương (giây)',subtitle:'Để trống dùng mặc định: 600 giây cho PC local, 180 giây cho nguồn trên mạng. Tăng nếu model local chạy chậm trên CPU. Tối đa 1800.',default:'',mode:'input',format:'number'},
         temperature:{title:'Độ sáng tạo (temperature)',subtitle:'0–2, để trống = 0.2 (bám sát bản gốc). Tăng nhẹ (0.4–0.7) nếu câu văn quá cứng. Đổi giá trị sẽ tạo kết quả mới cho chương chưa lưu với giá trị đó.',default:'',mode:'input',format:'text'},
         few_shot:{title:'Thêm ví dụ mẫu cho model nhỏ',subtitle:'Gửi kèm 3 cặp câu convert → biên tập cho Groq, Cloudflare, Tùy chỉnh và PC local để model nhỏ hiểu cách sửa. Không áp dụng cho DeepSeek/Gemini/OpenRouter. Không làm mất cache.',default:'true',mode:'toggle'},
+        tts_friendly:{title:'Chế độ dễ nghe (đọc TTS)',subtitle:'Làm sạch văn bản khi hiển thị để giọng đọc trơn hơn: gộp dấu …/!!!/???, bỏ dòng kẻ trang trí và emoji, đổi dấu câu/ngoặc Trung sang dấu Việt, đọc %, km, kg, số La Mã sau tầng/cấp/quyển. Không gọi AI, không đổi cache; tắt là thấy lại bản gốc của AI.',default:'true',mode:'toggle'},
+        plain_output:{title:'AI trả văn bản thuần (không bọc JSON)',subtitle:'Bật: AI trả thẳng toàn văn, không phải bọc cả chương trong JSON nên bớt token và không còn lỗi “trả sai JSON”. Vẫn nhận kết quả JSON kiểu cũ. Tắt để quay về JSON mode. Không làm mất cache.',default:'true',mode:'toggle'},
+        reasoning_effort:{title:'Mức suy nghĩ của model (reasoning)',subtitle:'Để trống = tự động: Gemini Flash và Groq gpt-oss dùng low, Groq Qwen3 dùng none, để tiết kiệm hạn mức và chạy nhanh hơn. off = không gửi. Hoặc nhập none/minimal/low/medium/high. Model không nhận tham số này sẽ tự gửi lại không kèm.',default:'',mode:'input',format:'text'},
+        chapter_context:{title:'Giữ mạch giữa các chương',subtitle:'Gửi kèm khoảng 600 ký tự cuối chương trước (đã biên tập) để giữ tên, xưng hô và giọng kể. Chỉ dùng khi tiêu đề có số chương (Chương 12…) và chương trước đã biên tập. Tốn thêm khoảng 250 token mỗi chương. Không làm mất cache.',default:'true',mode:'toggle'},
+        normalize_names:{title:'Chuẩn hóa tên sau biên tập',subtitle:'Nếu tên nhân vật/địa điểm trong bộ nhớ còn sót dạng convert trong kết quả, tự thay bằng dạng đã lưu. Không gọi AI thêm.',default:'true',mode:'toggle'},
+        review_pass:{title:'Soát lại chương nghi lỗi',subtitle:'Tắt mặc định. Khi bật: nếu bản biên tập ngắn hơn 70% hoặc dài hơn 150% bản gốc, gọi thêm 1 lượt cùng nguồn để bổ sung ý thiếu/sửa lặp. Tốn thêm khoảng gấp đôi token cho chương đó. Lỗi thì giữ bản nháp.',default:'false',mode:'toggle'},
+        batch_short:{title:'Gộp chương ngắn khi chuẩn bị hàng loạt',subtitle:'Trong hành động Chuẩn bị N chương: gộp tối đa 4 chương ngắn (mỗi chương ≤ 3000 ký tự) vào 1 lượt gọi để tiết kiệm lượt và prompt. Kết quả sai dấu chương thì tự biên tập lại từng chương. Cần bật AI trả văn bản thuần.',default:'true',mode:'toggle'},
+        offpeak_batch:{title:'Chỉ chuẩn bị hàng loạt ngoài giờ cao điểm DeepSeek',subtitle:'Giờ cao điểm DeepSeek giá gấp đôi: '+cePeakLabel()+'. Bật để hành động Chuẩn bị N chương từ chối chạy bằng DeepSeek trong giờ này. Không ảnh hưởng đọc từng chương.',default:'false',mode:'toggle'},
+        remote_catalog:{title:'Cập nhật danh sách model và giá từ xa',subtitle:'Mỗi ngày tải 1 file nhỏ từ repo vbook-patche để cập nhật ID model DeepSeek/Gemini, bảng giá và giờ cao điểm DeepSeek mà không cần ra bản extension mới. Không gửi dữ liệu nào đi. Tắt để chỉ dùng giá trị có sẵn.',default:'true',mode:'toggle'},
         use_memory:{title:'Dùng bộ nhớ cục bộ',subtitle:'Áp dụng tên nhân vật, địa điểm, thuật ngữ đã lưu của từng truyện. Chỉ gửi các mục liên quan trong đoạn.',default:'true',mode:'toggle'},
         auto_memory:{title:'Tự ghi nhớ trong lúc biên tập',subtitle:'Lấy tối đa 8 tên/thuật ngữ từ chính lượt biên tập, không gọi thêm API riêng. Không tự sửa mục đã lưu.',default:'true',mode:'toggle'},
         shared_glossary:{title:'Tên / thuật ngữ dùng chung (mọi truyện)',subtitle:'Áp dụng cho tất cả truyện. Ví dụ: cách xưng hô, tên riêng, thuật ngữ muốn thống nhất. Bản riêng của từng truyện ưu tiên hơn khi khác nhau.',default:'',mode:'input',format:'text'},
@@ -52,7 +61,7 @@ function execute() {
         config['memory_revision_' + id] = {title:'Phiên bản bộ nhớ của truyện',subtitle:'Mặc định 1. Sau khi sửa tên thủ công, tăng số này nếu muốn biên tập lại cả các đoạn đã lưu; có thể tốn API. Sau đó tải lại chương.',default:'1',mode:'input',format:'number'};
     }
     config.ce_advanced = {title:'Hiện cài đặt nâng cao',subtitle:'Đang cấu hình: '+ceModelInfo(ceDefaultModel()).name+'. Đổi model trong cài đặt dịch của vBook, rồi mở lại cấu hình extension.',default:'false',mode:'toggle'};
-    if (ceNativeQueueControls()) delete config.prepare_count;
+    if (ceNativeQueueControls()) { delete config.prepare_count; delete config.batch_short; delete config.offpeak_batch; }
     if (ceNativeMenuSupported()) delete config.reedit_chapter;
     var provider = ceModelInfo(ceDefaultModel()).provider;
     var providerFields = {
@@ -67,7 +76,7 @@ function execute() {
         for (var f=0; f<providerFields[source].length; f++) delete config[providerFields[source][f]];
     }
     if (ceConfig('ce_advanced','false') !== 'true') {
-        var advanced = ['temperature','few_shot','daily_request_limit','daily_token_limit','auto_split','request_timeout','auto_memory','shared_glossary','ce_shared_memory','system_prompt','editing_prompts'];
+        var advanced = ['plain_output','reasoning_effort','chapter_context','normalize_names','review_pass','batch_short','offpeak_batch','remote_catalog','temperature','few_shot','daily_request_limit','daily_token_limit','auto_split','request_timeout','auto_memory','shared_glossary','ce_shared_memory','system_prompt','editing_prompts'];
         for (var n=0; n<advanced.length; n++) delete config[advanced[n]];
         if (id) {
             delete config.ce_characters; delete config.ce_places; delete config.ce_terms;
