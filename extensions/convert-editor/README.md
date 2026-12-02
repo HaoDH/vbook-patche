@@ -1,3 +1,10 @@
+## Nâng cấp 1.11.0
+
+- **Lý do lỗi trong thống kê**: mỗi lượt lỗi ghi loại lỗi (hết hạn mức ngày, giới hạn theo phút, quá tải, sai key, hết số dư, bị cắt, kết quả bị loại). Màn thống kê có dòng **Lý do lỗi 7 ngày**. Kết quả bị loại không còn tính là “xong”.
+- **Thử nguồn miễn phí khác trước khi trả phí** (bật mặc định): nguồn đang chọn hết hạn mức/quá tải thì thử lần lượt Gemini, Groq, Cloudflare, OpenRouter :free đã nhập khóa, rồi mới tới dự phòng DeepSeek. Lỗi sai key vẫn báo thẳng. Thứ tự chỉnh ở mục nâng cao.
+- **Ngân sách DeepSeek mỗi tháng (USD)**: chạm mức thì dừng gọi DeepSeek; thống kê hiện đã dùng bao nhiêu / ngân sách.
+- **Bộ nhớ xưng hô**: AI ghi lại cách từng cặp nhân vật xưng hô (vd Lâm Động nói với Tiêu Viêm: ta – ngươi), gửi lại khi cả hai cùng xuất hiện để các chương nhất quán. Sửa ở “Bộ nhớ xưng hô của truyện” (mục nâng cao).
+
 ## Thống kê gọn 1.10.1
 
 - **Thống kê token / chi phí AI** hiện mỗi ngày một dòng (mới nhất trước, tối đa 14 ngày): mỗi nguồn ghi số lượt, số lượt xong, lỗi, thiếu usage, token và tiền ước tính DeepSeek.
@@ -52,13 +59,13 @@ Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận;
 - Lỗi mạng hoặc lỗi HTTP không có usage được ghi là "lượt lỗi", không còn khóa giới hạn token cả ngày. Lượt thành công mà thiếu usage vẫn dừng như trước.
 - Chương rõ ràng vượt ngân sách đầu ra của nguồn (vd Cloudflare 8192 token) được chia đôi trước khi gửi, tránh trả tiền cho kết quả bị cắt. Nửa sau nhận đoạn cuối nửa trước làm ngữ cảnh để giữ tên và xưng hô.
 
-# DeepSeek – Biên tập truyện convert 1.10.1
+# DeepSeek – Biên tập truyện convert 1.11.0
 
 Biên tập bản convert tiếng Việt thành tiếng Việt tự nhiên bằng DeepSeek, Gemini, OpenRouter, Groq, Cloudflare, API tương thích hoặc model trên PC qua LAN. Gửi nguyên chương để AI có đủ ngữ cảnh và tự sửa ngắt dòng; không ép giữ số đoạn.
 
 ## Cập nhật trong vBook
 
-Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **29**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
+Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **30**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
 
 URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 

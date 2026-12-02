@@ -731,9 +731,10 @@ test('shared helpers stay byte-identical with the Local extension',()=>{
   function v(s,name){const m=new RegExp('^var '+name+' = [\\s\\S]*?;\\n(?=\\n|\\S)','m').exec(s);assert.ok(m,name);return m[0];}
   for(const name of ['ceLoadMemory','ceHasTerm','ceCountTerm','ceMemoryContext','ceTermOk','ceRemember','ceExportMemory','ceImportMemory','ceConfig','ceBook',
     'ceStylePrompt','cePlainText','ceKey','ceCached','ceDefaultSystemPrompt','cePrompt','ceError','ceCheckOutput','ceFewShot','ceTemperature','ceSplitText',
-    'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary'])
+    'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary',
+    'ceParsePlain','ceSendPrompt','ceSendTermsHint','ceTts','ceNormalizeNames','ceReplaceTerm','ceHeadingNumber','ceChapterContext','ceStoreTail','ceLoadAddress','ceAddressContext','ceRememberAddress'])
     assert.equal(fn(local,name),fn(cloud,name),'diverged: '+name+' — apply the same change to both extensions');
-  for(const name of ['CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
+  for(const name of ['CE_ADDRESS_TABLE','CE_ADDRESS_HINT','CE_TERMS_MARK','CE_JSON_CONTRACT','CE_PLAIN_CONTRACT','CE_TAIL_SIZE','CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
     assert.equal(v(local,name),v(cloud,name),'diverged: '+name);
 });
 
@@ -897,4 +898,52 @@ test('usage report: one line per day, old DeepSeek rows priced as an upper bound
   assert.match(lines.find(l=>l.startsWith('Tổng:')),/3 lượt, 2 xong, 1 lỗi, 2\.000\.010 token, DeepSeek ~\$1\.50 \(≤\)/);
   assert.match(lines.find(l=>l.startsWith('Truyện này:')),/2 lượt, 1 xong, 1 lỗi/);
   assert.equal(h.calls.length,0);
+});
+
+// ---- 1.11.0: error reasons, free chain, monthly budget, address memory ----
+test('usage records why calls failed and lists reasons; rejected replies are not counted as done',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',fallback_deepseek:'false',free_chain:'false'});
+  h.errorBody='{"error":{"details":[{"quotaId":"GenerateRequestsPerDayPerProject"}]}}';h.status=429;run(h,'Một.');
+  h.errorBody='{}';h.status=401;run(h,'Hai.');
+  h.errorBody=undefined;h.status=200;h.bad=false;h.payload=()=>({});run(h,'Ba.');
+  const rows=[...h.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v));
+  assert.deepEqual(rows.map(r=>r.reason),['quota_day','auth','bad']);
+  const report=h.run('usage.js').data;
+  assert.match(report,/Lý do lỗi 7 ngày: .*Gemini: hết hạn mức ngày \(429\) 1/);assert.match(report,/sai key\/không có quyền/);assert.match(report,/1 bị loại/);
+  assert.match(report,/Tổng: 3 lượt, 0 xong, 2 lỗi, 1 bị loại/);
+});
+
+test('free chain tries other configured free sources before paid DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',groq_api_key:'q',cloudflare_api_key:'c'});   // no Cloudflare account id
+  h.errorBody='{"error":"PerDay quota"}';h.statusFor=url=>url.includes('generativelanguage')?429:200;
+  assert.equal(run(h,'Nội dung.').code,0);
+  assert.deepEqual(h.calls.map(c=>c.url.includes('groq')?'groq':c.url.includes('generativelanguage')?'gemini':'other'),['gemini','groq']);
+  const off=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',groq_api_key:'q',free_chain:'false'});
+  off.errorBody='{"error":"PerDay quota"}';off.statusFor=url=>url.includes('generativelanguage')?429:200;run(off,'Nội dung.');
+  assert.ok(off.calls.some(c=>c.url.includes('deepseek')));assert.ok(!off.calls.some(c=>c.url.includes('groq')));
+  const auth=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',groq_api_key:'q'});auth.errorBody='{}';auth.statusFor=url=>url.includes('generativelanguage')?401:200;
+  assert.equal(run(auth,'Nội dung.').code,1);assert.equal(auth.calls.length,1);   // bad key is surfaced, not chained
+});
+
+test('monthly DeepSeek budget stops calls once this month reaches it and shows in the report',()=>{
+  const h=host({monthly_budget_usd:'1'});const month=new Date().toISOString().slice(0,7);
+  const d=new Date(),day=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+  h.rows.set('|ce_usage|old',JSON.stringify({day:day,provider:'deepseek',model:'deepseek-flash',book:'x',input:1,output:1,tokens:2,cost:null,estimate:1.2}));
+  const r=run(h,'Nội dung.');assert.equal(r.code,1);assert.match(r.data,/ngân sách DeepSeek/);assert.equal(h.calls.length,0);
+  assert.match(h.run('usage.js').data,/Ngân sách DeepSeek tháng này: ~\$1\.20 \/ \$1\.00/);
+  const ok=host({monthly_budget_usd:'5'});ok.rows.set('|ce_usage|old',JSON.stringify({day:day,provider:'deepseek',book:'x',tokens:2,input:1,output:1,estimate:1.2}));
+  assert.equal(run(ok,'Nội dung.').code,0);
+  const gem=host({monthly_budget_usd:'1',translate_model:'gemini-flash-lite',gemini_api_key:'g'});gem.rows.set('|ce_usage|old',JSON.stringify({day:day,provider:'deepseek',book:'x',tokens:2,input:1,output:1,estimate:1.2}));
+  assert.equal(run(gem,'Nội dung.').code,0);   // free sources are not limited by the DeepSeek budget
+  assert.ok(month);
+});
+
+test('address memory is learned from the reply and sent only when both characters appear',()=>{
+  const h=host();h.rawContent='Lâm Động nói với Tiêu Viêm.\n@@TERMS@@\n[["address","Lâm Động","Tiêu Viêm","ta – ngươi"],["address","Lâm Động","Lâm Động","x"],["address","A","B","quá: dài"]]';
+  run(h,'Lâm động nói với Tiêu Viêm.');assert.equal(h.rows.get('book-1|ce_address|Lâm Động|Tiêu Viêm'),'ta – ngươi');
+  assert.equal([...h.rows.keys()].filter(k=>k.includes('|ce_address|')).length,1);
+  assert.match(h.calls[0].body.messages[0].content,/"address"/);
+  h.rawContent=undefined;h.respond=input=>input;
+  run(h,'Lâm Động gặp Tiêu Viêm lần nữa.');assert.match(h.calls[1].body.messages[0].content,/XƯNG HÔ ĐÃ DÙNG[\s\S]*Lâm Động nói với Tiêu Viêm: ta – ngươi/);
+  run(h,'Lâm Động đi một mình.');assert.ok(!h.calls[2].body.messages[0].content.includes('XƯNG HÔ ĐÃ DÙNG'));
 });

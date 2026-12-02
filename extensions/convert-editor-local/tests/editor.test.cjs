@@ -249,3 +249,10 @@ test('remembered names left in convert form are normalized without doubling',()=
   const h=host();h.rows.set('book-1|ce_characters|Lâm động','Lâm Động');h.rows.set('book-1|ce_characters|Vân','Vân Nhi');
   h.respond=()=>'Lâm động gặp Vân.';assert.equal(run(h,'Lâm động gặp Vân.').data,'Lâm Động gặp Vân.');
 });
+
+test('address memory works in the Local build too',()=>{
+  const h=host();h.rawContent='Lâm Động nói với Tiêu Viêm.\n@@TERMS@@\n[["address","Lâm Động","Tiêu Viêm","ta – ngươi"]]';
+  run(h,'Lâm động nói với Tiêu Viêm.');assert.equal(h.rows.get('book-1|ce_address|Lâm Động|Tiêu Viêm'),'ta – ngươi');
+  h.rawContent=undefined;h.respond=input=>input;run(h,'Tiêu Viêm nhìn Lâm Động.');
+  assert.match(h.calls[1].body.messages[0].content,/Lâm Động nói với Tiêu Viêm: ta – ngươi/);
+});

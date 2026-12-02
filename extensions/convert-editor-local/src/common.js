@@ -45,8 +45,46 @@ function ceMemoryContext(text, options) {
         if (size + line.length > 1500) continue;
         lines.push(line); size += line.length;
     }
-    return lines.length ? '\nBỘ NHỚ CỤC BỘ (giữ cách viết đã có; yêu cầu riêng/thuật ngữ thủ công được ưu tiên):\n' + lines.join('\n') : '';
+    var out = lines.length ? '\nBỘ NHỚ CỤC BỘ (giữ cách viết đã có; yêu cầu riêng/thuật ngữ thủ công được ưu tiên):\n' + lines.join('\n') : '';
+    return out + ceAddressContext(text, options);
 }
+
+// Forms of address between two characters ("Lâm Động|Tiêu Viêm" -> "ta – ngươi": how the first speaks to the second),
+// learned from the AI's own replies and sent only when both names occur in the chapter, at most 8 pairs.
+var CE_ADDRESS_TABLE = 'ce_address';
+function ceLoadAddress(bookId) {
+    var out = [];
+    if (!bookId) return out;
+    var rows; try { rows = localDatabase.list(bookId, CE_ADDRESS_TABLE, 0, 300) || []; } catch (e) { rows = []; }
+    for (var i = 0; i < rows.length; i++) {
+        var key = String(rows[i].key || ''), bar = key.indexOf('|'), value = String(rows[i].value || '').trim();
+        if (bar > 0 && bar < key.length - 1 && value && value.length <= 40) out.push({a:key.substring(0, bar).trim(), b:key.substring(bar + 1).trim(), value:value});
+    }
+    return out;
+}
+function ceAddressContext(text, options) {
+    if (!options.useMemory || !options.addressRows || !options.addressRows.length) return '';
+    var lines = [];
+    for (var i = 0; i < options.addressRows.length && lines.length < 8; i++) {
+        var r = options.addressRows[i];
+        if (ceHasTerm(text, r.a) && ceHasTerm(text, r.b)) lines.push(r.a + ' nói với ' + r.b + ': ' + r.value);
+    }
+    return lines.length ? '\nXƯNG HÔ ĐÃ DÙNG (giữ nhất quán trừ khi quan hệ thay đổi rõ trong chương):\n' + lines.join('\n') : '';
+}
+function ceRememberAddress(term, output, options) {
+    if (term.length !== 4) return;
+    var a = typeof term[1] === 'string' ? term[1].trim() : '', b = typeof term[2] === 'string' ? term[2].trim() : '', v = typeof term[3] === 'string' ? term[3].trim() : '';
+    if (!ceTermOk('character', a) || !ceTermOk('character', b) || a === b) return;
+    if (!v || v.length > 40 || /[\n\r<>:=|{}]/.test(v) || !ceHasTerm(output, a) || !ceHasTerm(output, b)) return;
+    for (var j = 0; j < options.addressRows.length; j++) if (options.addressRows[j].a === a && options.addressRows[j].b === b) return;
+    try {
+        if (localDatabase.count(options.bookId, CE_ADDRESS_TABLE) >= 300) return;
+        var existing = localDatabase.get(options.bookId, CE_ADDRESS_TABLE, a + '|' + b);
+        if (existing !== null && existing !== undefined) return;
+        if (localDatabase.upsert(options.bookId, CE_ADDRESS_TABLE, a + '|' + b, v) !== false) options.addressRows.push({a:a, b:b, value:v});
+    } catch (e) {}
+}
+
 
 // A learnable name: short, one line, no punctuation soup, not a pronoun; names of people/places start with a capital.
 function ceTermOk(kind, value) {
@@ -61,9 +99,12 @@ function ceTermOk(kind, value) {
 // input and the edited form in the output, so the memory learns how a name was rendered, not just that it existed.
 function ceRemember(terms, input, output, options) {
     if (!options.autoMemory || !options.bookId || !Array.isArray(terms)) return;
-    for (var i = 0; i < terms.length && i < 8 && options.memoryRows.length < 600; i++) {
+    for (var t = 0, pairs = 0; t < terms.length && t < 16; t++)
+        if (Array.isArray(terms[t]) && terms[t][0] === 'address' && options.addressRows && pairs < 4) { ceRememberAddress(terms[t], output, options); pairs++; }
+    for (var i = 0, names = 0; i < terms.length && names < 8 && options.memoryRows.length < 600; i++) {
         var term = terms[i];
-        if (!Array.isArray(term) || (term.length !== 2 && term.length !== 3)) continue;
+        if (!Array.isArray(term) || term[0] === 'address' || (term.length !== 2 && term.length !== 3)) continue;
+        names++;
         var kind = term[0];
         if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(CE_MEMORY_TABLES, kind)) continue;
         var source = typeof term[1] === 'string' ? term[1].trim() : '';
@@ -129,7 +170,7 @@ function ceImportMemory(bookId) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.4.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.5.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -225,6 +266,7 @@ function ceSettings(model, style) {
         useMemory:ceConfig('use_memory','true') === 'true', autoMemory:ceConfig('auto_memory','true') === 'true' };
     options.autoMemory = options.autoMemory && options.useMemory;
     options.memoryRows = options.useMemory ? ceLoadMemory(id) : [];
+    options.addressRows = options.useMemory ? ceLoadAddress(id) : [];
     options.prompt = cePrompt(options);
     options.providerCtx = ceProviderContext(model);
     options.autoSplit = ceConfig('auto_split', 'true') === 'true';
@@ -417,7 +459,7 @@ function ceParsePlain(content, name) {
     var body = String(content || '').replace(/\r\n?/g, '\n').trim(), terms;
     var fence = /^```[a-z]*\n([\s\S]*?)\n```$/i.exec(body);
     if (fence) body = fence[1].trim();
-    if (body.charAt(0) === '{') {
+    if (body.charAt(0) === String.fromCharCode(123)) {
         var data = null;
         try { data = JSON.parse(body); } catch (e) { data = null; }
         if (data && typeof data === 'object') {
@@ -501,10 +543,16 @@ function ceSplitText(text) {
 // earlier releases; in plain mode only the transmitted copy swaps that sentence for the plain-text contract.
 var CE_JSON_CONTRACT = 'Trả JSON duy nhất {"text":"toàn bộ chương đã biên tập"}; text được xuống dòng tự do, không đánh ID, không HTML/Markdown/giải thích.';
 var CE_PLAIN_CONTRACT = 'Chỉ trả toàn văn chương đã biên tập, xuống dòng tự do; không lời dẫn, không tiêu đề phụ, không đánh ID, không HTML/Markdown/giải thích.';
+var CE_ADDRESS_HINT = ' Có thể thêm tối đa 4 mục ["address","người nói","người nghe","cách xưng – gọi"] cho cặp nhân vật nói chuyện trực tiếp trong chương, vd ["address","Lâm Động","Tiêu Viêm","ta – ngươi"]; tên viết như trong bản biên tập.';
 function ceSendPrompt(options, ctx) {
     var prompt = options.prompt;
     if (ctx.plain) prompt = prompt.replace(CE_JSON_CONTRACT, CE_PLAIN_CONTRACT);
-    if (options.autoMemory) prompt += ctx.plain
+    if (options.autoMemory) prompt += ceSendTermsHint(ctx) + CE_ADDRESS_HINT;
+    return prompt;
+}
+function ceSendTermsHint(ctx) {
+    var prompt = '';
+    prompt += ctx.plain
         ? '\nSau toàn văn, thêm một dòng ' + CE_TERMS_MARK + ' rồi mảng JSON [["loại","dạng trong bản convert","dạng đã dùng trong bản biên tập"],...] tối đa 8; loại character, place hoặc term. Chỉ tên riêng/thuật ngữ rõ ràng, dạng convert có trong đầu vào và dạng đã dùng có trong đầu ra; không đại từ/suy đoán. Không có: [].'
         : '\nThêm "terms":[["loại","dạng trong bản convert","dạng đã dùng trong bản biên tập"],...] tối đa 8; loại character, place hoặc term. Chỉ tên riêng/thuật ngữ rõ ràng, dạng convert có trong đầu vào và dạng đã dùng có trong đầu ra; không đại từ/suy đoán. Không có: [].';
     return prompt;

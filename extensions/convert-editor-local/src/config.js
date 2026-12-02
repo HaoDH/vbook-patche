@@ -33,6 +33,7 @@ function execute() {
     if (id) {
         config.ce_characters = {title:'Bộ nhớ nhân vật của truyện',subtitle:'Key: tên/biệt danh trong bản convert; value: cách viết muốn giữ. Tự học không ghi đè mục đã có.',mode:'database'};
         config.ce_places = {title:'Bộ nhớ địa điểm của truyện',subtitle:'Key: tên trong bản convert; value: cách viết chuẩn. Mỗi truyện lưu riêng.',mode:'database'};
+        config.ce_address = {title:'Bộ nhớ xưng hô của truyện',subtitle:'Key: người nói|người nghe (vd Lâm Động|Tiêu Viêm); value: cách xưng – gọi (vd ta – ngươi). Tự học từ lượt biên tập, không ghi đè mục đã có; chỉ gửi khi cả hai tên có trong chương.',mode:'database'};
         config.ce_terms = {title:'Bộ nhớ thuật ngữ / tổ chức',subtitle:'Cảnh giới, công pháp, tông môn… Key: tên gốc; value: cách viết muốn dùng.',mode:'database'};
         config['memory_revision_' + id] = {title:'Phiên bản bộ nhớ của truyện',subtitle:'Mặc định 1. Sau khi sửa tên thủ công, tăng số này nếu muốn biên tập lại cả các đoạn đã lưu; có thể tốn API. Sau đó tải lại chương.',default:'1',mode:'input',format:'number'};
     }
@@ -41,7 +42,7 @@ function execute() {
         var advanced = ['plain_output','chapter_context','normalize_names','temperature','few_shot','auto_memory','shared_glossary','ce_shared_memory','system_prompt','editing_prompts'];
         for (var i=0; i<advanced.length; i++) delete config[advanced[i]];
         if (id) {
-            delete config.ce_characters; delete config.ce_places; delete config.ce_terms;
+            delete config.ce_characters; delete config.ce_places; delete config.ce_terms; delete config.ce_address;
             delete config['memory_revision_' + id];
         }
     }

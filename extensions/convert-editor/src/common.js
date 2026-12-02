@@ -45,7 +45,44 @@ function ceMemoryContext(text, options) {
         if (size + line.length > 1500) continue;
         lines.push(line); size += line.length;
     }
-    return lines.length ? '\nBỘ NHỚ CỤC BỘ (giữ cách viết đã có; yêu cầu riêng/thuật ngữ thủ công được ưu tiên):\n' + lines.join('\n') : '';
+    var out = lines.length ? '\nBỘ NHỚ CỤC BỘ (giữ cách viết đã có; yêu cầu riêng/thuật ngữ thủ công được ưu tiên):\n' + lines.join('\n') : '';
+    return out + ceAddressContext(text, options);
+}
+
+// Forms of address between two characters ("Lâm Động|Tiêu Viêm" -> "ta – ngươi": how the first speaks to the second),
+// learned from the AI's own replies and sent only when both names occur in the chapter, at most 8 pairs.
+var CE_ADDRESS_TABLE = 'ce_address';
+function ceLoadAddress(bookId) {
+    var out = [];
+    if (!bookId) return out;
+    var rows; try { rows = localDatabase.list(bookId, CE_ADDRESS_TABLE, 0, 300) || []; } catch (e) { rows = []; }
+    for (var i = 0; i < rows.length; i++) {
+        var key = String(rows[i].key || ''), bar = key.indexOf('|'), value = String(rows[i].value || '').trim();
+        if (bar > 0 && bar < key.length - 1 && value && value.length <= 40) out.push({a:key.substring(0, bar).trim(), b:key.substring(bar + 1).trim(), value:value});
+    }
+    return out;
+}
+function ceAddressContext(text, options) {
+    if (!options.useMemory || !options.addressRows || !options.addressRows.length) return '';
+    var lines = [];
+    for (var i = 0; i < options.addressRows.length && lines.length < 8; i++) {
+        var r = options.addressRows[i];
+        if (ceHasTerm(text, r.a) && ceHasTerm(text, r.b)) lines.push(r.a + ' nói với ' + r.b + ': ' + r.value);
+    }
+    return lines.length ? '\nXƯNG HÔ ĐÃ DÙNG (giữ nhất quán trừ khi quan hệ thay đổi rõ trong chương):\n' + lines.join('\n') : '';
+}
+function ceRememberAddress(term, output, options) {
+    if (term.length !== 4) return;
+    var a = typeof term[1] === 'string' ? term[1].trim() : '', b = typeof term[2] === 'string' ? term[2].trim() : '', v = typeof term[3] === 'string' ? term[3].trim() : '';
+    if (!ceTermOk('character', a) || !ceTermOk('character', b) || a === b) return;
+    if (!v || v.length > 40 || /[\n\r<>:=|{}]/.test(v) || !ceHasTerm(output, a) || !ceHasTerm(output, b)) return;
+    for (var j = 0; j < options.addressRows.length; j++) if (options.addressRows[j].a === a && options.addressRows[j].b === b) return;
+    try {
+        if (localDatabase.count(options.bookId, CE_ADDRESS_TABLE) >= 300) return;
+        var existing = localDatabase.get(options.bookId, CE_ADDRESS_TABLE, a + '|' + b);
+        if (existing !== null && existing !== undefined) return;
+        if (localDatabase.upsert(options.bookId, CE_ADDRESS_TABLE, a + '|' + b, v) !== false) options.addressRows.push({a:a, b:b, value:v});
+    } catch (e) {}
 }
 
 // A learnable name: short, one line, no punctuation soup, not a pronoun; names of people/places start with a capital.
@@ -61,9 +98,12 @@ function ceTermOk(kind, value) {
 // input and the edited form in the output, so the memory learns how a name was rendered, not just that it existed.
 function ceRemember(terms, input, output, options) {
     if (!options.autoMemory || !options.bookId || !Array.isArray(terms)) return;
-    for (var i = 0; i < terms.length && i < 8 && options.memoryRows.length < 600; i++) {
+    for (var t = 0, pairs = 0; t < terms.length && t < 16; t++)
+        if (Array.isArray(terms[t]) && terms[t][0] === 'address' && options.addressRows && pairs < 4) { ceRememberAddress(terms[t], output, options); pairs++; }
+    for (var i = 0, names = 0; i < terms.length && names < 8 && options.memoryRows.length < 600; i++) {
         var term = terms[i];
-        if (!Array.isArray(term) || (term.length !== 2 && term.length !== 3)) continue;
+        if (!Array.isArray(term) || term[0] === 'address' || (term.length !== 2 && term.length !== 3)) continue;
+        names++;
         var kind = term[0];
         if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(CE_MEMORY_TABLES, kind)) continue;
         var source = typeof term[1] === 'string' ? term[1].trim() : '';
@@ -129,7 +169,7 @@ function ceImportMemory(bookId) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.10.1';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.11.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -345,6 +385,7 @@ function ceSettings(model, style) {
         useMemory:ceConfig('use_memory','true') === 'true', autoMemory:ceConfig('auto_memory','true') === 'true' };
     options.autoMemory = options.autoMemory && options.useMemory;
     options.memoryRows = options.useMemory ? ceLoadMemory(id) : [];
+    options.addressRows = options.useMemory ? ceLoadAddress(id) : [];
     options.prompt = cePrompt(options);
     options.providerCtx = ceProviderContext(model);
     options.fallback = ceConfig('fallback_deepseek', 'false') === 'true' && ceConfig('allow_paid','false') === 'true';
@@ -497,13 +538,14 @@ function ceProviderRequest(prompt, text, ctx, bookId) {
     } catch (e) {
         // No response at all: nothing was reported, so mark the attempt failed instead of "missing usage",
         // otherwise one network drop would block the rest of the day under a token limit.
-        ceUsageFinish(entry, null, true);
+        ceUsageFinish(entry, null, true, 'net');
         throw ceError('Không kết nối được ' + ctx.name + '. Kiểm tra mạng rồi thử lại.', true, true);
     }
     var bodyText='', result=null;
     try { bodyText=String(response.text()); result=JSON.parse(bodyText); } catch(usageError) {}
     // HTTP errors are not billed by these APIs; keep any usage they did report, else record a failed attempt.
-    ceUsageFinish(entry, result && result.usage, !response.ok);
+    var limitInfo = response.status === 429 ? ceRateLimitInfo(response, bodyText) : null;
+    ceUsageFinish(entry, result && result.usage, !response.ok, response.ok ? '' : ceHttpReason(response.status, limitInfo));
     if (!response.ok) {
         // 5xx (e.g. Gemini free "high demand" 503) is a transient spike: retry the same provider before paying DeepSeek.
         // 429 means the free source is out of daily quota, so fall back to DeepSeek is the whole point.
@@ -519,7 +561,7 @@ function ceProviderRequest(prompt, text, ctx, bookId) {
         var transient = response.status >= 500;
         var retry = transient || response.status === 429;
         if (response.status === 429) {
-            var limit = ceRateLimitInfo(response, bodyText);
+            var limit = limitInfo;
             // A per-minute limit clears in seconds: wait and retry the same free source instead of paying DeepSeek.
             if (!limit.daily) { var rate = ceError(ctx.name + ' đang giới hạn tốc độ theo phút (429).', true, false); rate.rateLimited = true; rate.retryAfter = limit.retryAfter; throw rate; }
         }
@@ -528,6 +570,11 @@ function ceProviderRequest(prompt, text, ctx, bookId) {
             503:ctx.name + ' đang quá tải (thử lại).'};
         throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry, transient);
     }
+    try { return ceParseReply(result, text, ctx); }
+    catch (bad) { ceUsageReject(entry, bad.truncated ? 'truncated' : 'bad'); throw bad; }
+}
+
+function ceParseReply(result, text, ctx) {
     var choice;
     try { choice = result.choices[0]; }
     catch (e2) { throw ceError(ctx.name + ' trả về dữ liệu không hợp lệ; chưa lưu chương.', true); }
@@ -558,7 +605,7 @@ function ceParsePlain(content, name) {
     var body = String(content || '').replace(/\r\n?/g, '\n').trim(), terms;
     var fence = /^```[a-z]*\n([\s\S]*?)\n```$/i.exec(body);
     if (fence) body = fence[1].trim();
-    if (body.charAt(0) === '{') {
+    if (body.charAt(0) === String.fromCharCode(123)) {
         var data = null;
         try { data = JSON.parse(body); } catch (e) { data = null; }
         if (data && typeof data === 'object') {
@@ -678,14 +725,37 @@ function ceSplitRequest(halves, options, context) {
     return {text:(first.text + '\n\n' + second.text).replace(/\r\n?/g, '\n').trim(), terms:terms};
 }
 
+// Free sources to try after the chosen one fails, in the order of config free_chain_order (model ids), skipping the
+// chosen provider and any source without key/endpoint/model. OpenRouter only with a :free model.
+var CE_FREE_CHAIN_DEFAULT = 'gemini-flash-lite,groq-free,cloudflare-free,openrouter-free';
+function ceFreeChain(primary) {
+    var ids = ceConfig('free_chain_order', CE_FREE_CHAIN_DEFAULT).split(/[\s,;]+/), out = [], seen = {};
+    seen[primary.provider] = true;
+    for (var i = 0; i < ids.length; i++) {
+        var info = ceModelById(ids[i]);
+        if (!info || seen[info.provider] || info.provider === 'deepseek' || info.provider === 'custom' || info.provider === 'lan') continue;
+        var ctx = ceProviderContext(info.id);
+        if (!ctx.url || !ctx.key || !ctx.remote) continue;
+        if (info.provider === 'openrouter' && ctx.remote !== 'openrouter/free' && !/:free$/.test(ctx.remote)) continue;
+        seen[info.provider] = true; out.push(ctx);
+    }
+    return out;
+}
+
 // The prompt actually sent. options.prompt (and so the cache signature) keeps the JSON contract text byte-identical to
 // earlier releases; in plain mode only the transmitted copy swaps that sentence for the plain-text contract.
 var CE_JSON_CONTRACT = 'Trả JSON duy nhất {"text":"toàn bộ chương đã biên tập"}; text được xuống dòng tự do, không đánh ID, không HTML/Markdown/giải thích.';
 var CE_PLAIN_CONTRACT = 'Chỉ trả toàn văn chương đã biên tập, xuống dòng tự do; không lời dẫn, không tiêu đề phụ, không đánh ID, không HTML/Markdown/giải thích.';
+var CE_ADDRESS_HINT = ' Có thể thêm tối đa 4 mục ["address","người nói","người nghe","cách xưng – gọi"] cho cặp nhân vật nói chuyện trực tiếp trong chương, vd ["address","Lâm Động","Tiêu Viêm","ta – ngươi"]; tên viết như trong bản biên tập.';
 function ceSendPrompt(options, ctx) {
     var prompt = options.prompt;
     if (ctx.plain) prompt = prompt.replace(CE_JSON_CONTRACT, CE_PLAIN_CONTRACT);
-    if (options.autoMemory) prompt += ctx.plain
+    if (options.autoMemory) prompt += ceSendTermsHint(ctx) + CE_ADDRESS_HINT;
+    return prompt;
+}
+function ceSendTermsHint(ctx) {
+    var prompt = '';
+    prompt += ctx.plain
         ? '\nSau toàn văn, thêm một dòng ' + CE_TERMS_MARK + ' rồi mảng JSON [["loại","dạng trong bản convert","dạng đã dùng trong bản biên tập"],...] tối đa 8; loại character, place hoặc term. Chỉ tên riêng/thuật ngữ rõ ràng, dạng convert có trong đầu vào và dạng đã dùng có trong đầu ra; không đại từ/suy đoán. Không có: [].'
         : '\nThêm "terms":[["loại","dạng trong bản convert","dạng đã dùng trong bản biên tập"],...] tối đa 8; loại character, place hoặc term. Chỉ tên riêng/thuật ngữ rõ ràng, dạng convert có trong đầu vào và dạng đã dùng có trong đầu ra; không đại từ/suy đoán. Không có: [].';
     return prompt;
@@ -741,6 +811,16 @@ function ceChapterRequest(text, options, context) {
         if (halves) {
             console.log('Chương dài quá một lượt của ' + primary.name + '; tự chia đôi rồi biên tập từng nửa.');
             return ceSplitRequest(halves, options, context);
+        }
+    }
+    // Free chain: before paying anything, try the other free sources the user has set up (key/endpoint/model present).
+    if (lastErr.retryable && primary.provider !== 'deepseek' && ceConfig('free_chain', 'true') === 'true') {
+        var chain = ceFreeChain(primary);
+        for (var f = 0; f < chain.length; f++) {
+            try {
+                console.log('Nguồn ' + primary.name + ' lỗi: ' + lastErr.message + ' Thử nguồn miễn phí ' + chain[f].label + '.');
+                return ceProviderRequest(prompt, text, chain[f], options.bookId);
+            } catch (chainErr) { console.log(chain[f].label + ' cũng lỗi: ' + chainErr.message); }
         }
     }
     // Fall back once to paid DeepSeek Flash only when the free source is genuinely unavailable. Never DeepSeek -> DeepSeek.
@@ -1021,6 +1101,7 @@ function ceEstimateCost(model, usage, date) {
     var factor = date === 'peak' || ceDeepSeekPeak(date instanceof Date ? date : new Date()) ? 1 : 0.5;
     return Math.round(((hit || 0) * price.hit + miss * price.miss + output * price.output) * factor) / 1e6;
 }
+function ceShiftDay(offset) { var d=new Date(new Date().getTime()+offset*86400000); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function ceUsageDay() { var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function ceMoney(n) { return n >= 1 ? n.toFixed(2) : n >= 0.01 ? n.toFixed(3) : n.toFixed(4); }
 function ceUsageNumber(n) { return typeof n==='number' && isFinite(n) && n>=0 ? n : null; }
@@ -1038,9 +1119,12 @@ function ceUsageTotals(bookId,today,rows) {
     for(var i=0;i<rows.length;i++) {
         var r=rows[i];
         if (bookId!==null && r.book!==bookId || today && r.day!==day) continue;
-        var key=r.day+' / '+r.provider, t=totals[key] || (totals[key]={day:r.day,provider:r.provider,requests:0,ok:0,tokens:0,input:0,output:0,missing:0,failed:0,cost:0,costMissing:0,estimate:0,estimated:0,upper:0});
-        t.requests++; if(r.failed===true && ceUsageNumber(r.tokens)===null){t.failed++;continue;} var input=ceUsageNumber(r.input),output=ceUsageNumber(r.output),tokens=ceUsageNumber(r.tokens),cost=ceUsageNumber(r.cost);
-        if(input!==null)t.input+=input; if(output!==null)t.output+=output; if(tokens===null)t.missing++;else {t.tokens+=tokens;t.ok++;}
+        var key=r.day+' / '+r.provider, t=totals[key] || (totals[key]={day:r.day,provider:r.provider,requests:0,ok:0,tokens:0,input:0,output:0,missing:0,failed:0,rejected:0,cost:0,costMissing:0,estimate:0,estimated:0,upper:0,reasons:{}});
+        t.requests++;
+        if((r.failed===true || r.rejected===true) && typeof r.reason==='string' && CE_REASON_LABELS[r.reason])t.reasons[r.reason]=(t.reasons[r.reason]||0)+1;
+        if(r.failed===true && ceUsageNumber(r.tokens)===null){t.failed++;continue;}
+        if(r.rejected===true)t.rejected++; var input=ceUsageNumber(r.input),output=ceUsageNumber(r.output),tokens=ceUsageNumber(r.tokens),cost=ceUsageNumber(r.cost);
+        if(input!==null)t.input+=input; if(output!==null)t.output+=output; if(tokens===null){if(r.rejected!==true)t.missing++;}else {t.tokens+=tokens;if(r.rejected!==true && r.failed!==true)t.ok++;}
         var estimate=ceUsageNumber(r.estimate);
         if(estimate===null && cost===null && r.provider==='deepseek' && input!==null && output!==null) {
             estimate=ceEstimateCost(CE_DEEPSEEK_PRICES[r.model]?r.model:'deepseek-flash',{prompt_tokens:input,completion_tokens:output},'peak');
@@ -1056,12 +1140,15 @@ function ceUsagePhrase(t) {
     var parts=[t.ok+' xong'];
     if(t.missing)parts.push(t.missing+' thiếu usage');
     if(t.failed)parts.push(t.failed+' lỗi');
+    if(t.rejected)parts.push(t.rejected+' bị loại');
     var money=t.estimate?', ~$'+ceMoney(t.estimate)+(t.upper?' (≤)':''):'';
     return (CE_PROVIDER_SHORT[t.provider]||t.provider)+' '+t.requests+' lượt ('+parts.join(', ')+'), '+ceThousands(t.tokens)+' token'+(t.cost?', API báo '+t.cost:'')+money;
 }
 function ceSum(list) {
-    var s={provider:'',requests:0,ok:0,tokens:0,missing:0,failed:0,cost:0,estimate:0,upper:0};
-    for(var i=0;i<list.length;i++)for(var k in s)if(k!=='provider')s[k]+=list[i][k]||0;
+    var s={provider:'',requests:0,ok:0,tokens:0,missing:0,failed:0,rejected:0,cost:0,estimate:0,upper:0},reasons={};
+    for(var i=0;i<list.length;i++){for(var k in s)if(k!=='provider')s[k]+=list[i][k]||0;
+        var rs=list[i].reasons||{};for(var c in rs)reasons[(CE_PROVIDER_SHORT[list[i].provider]||list[i].provider)+': '+CE_REASON_LABELS[c]]=(reasons[(CE_PROVIDER_SHORT[list[i].provider]||list[i].provider)+': '+CE_REASON_LABELS[c]]||0)+rs[c];}
+    s.reasons=reasons;
     return s;
 }
 // Compact report: one line per day (newest first, at most 14 days), then totals for all days and for this story.
@@ -1078,14 +1165,30 @@ function ceUsageReport(bookId) {
     }
     if(days.length>14)lines.push('(còn '+(days.length-14)+' ngày cũ hơn, đã tính vào tổng)');
     function total(name,totals){var list=[];for(var k in totals)list.push(totals[k]);var s=ceSum(list);
-        lines.push(name+': '+s.requests+' lượt, '+s.ok+' xong, '+s.failed+' lỗi'+(s.missing?', '+s.missing+' thiếu usage':'')+', '+ceThousands(s.tokens)+' token'+(s.estimate?', DeepSeek ~$'+ceMoney(s.estimate)+(s.upper?' (≤)':'')+(s.ok?' (~$'+ceMoney(s.estimate/Math.max(1,s.ok))+'/lượt xong)':''):'')+'.');}
+        lines.push(name+': '+s.requests+' lượt, '+s.ok+' xong, '+s.failed+' lỗi'+(s.rejected?', '+s.rejected+' bị loại':'')+(s.missing?', '+s.missing+' thiếu usage':'')+', '+ceThousands(s.tokens)+' token'+(s.estimate?', DeepSeek ~$'+ceMoney(s.estimate)+(s.upper?' (≤)':'')+(s.ok?' (~$'+ceMoney(s.estimate/Math.max(1,s.ok))+'/lượt xong)':''):'')+'.');}
     total('Tổng',all);
+    // Why calls failed over the last 7 days, most frequent first, so the fix (wait, new key, other source) is obvious.
+    var recent={},cutoff=ceShiftDay(-6);for(var rk in all)if(all[rk].day>=cutoff)recent[rk]=all[rk];
+    var why=ceSum((function(){var l=[];for(var k in recent)l.push(recent[k]);return l;})()).reasons,whyList=[];
+    for(var w in why)whyList.push([w,why[w]]);whyList.sort(function(a,b){return b[1]-a[1];});
+    if(whyList.length)lines.push('Lý do lỗi 7 ngày: '+whyList.slice(0,6).map(function(x){return x[0]+' '+x[1];}).join('; ')+'.');
+    var budget=ceMonthlyBudget();
+    if(budget)lines.push('Ngân sách DeepSeek tháng này: ~$'+ceMoney(ceMonthSpend())+' / $'+ceMoney(budget)+'.');
     if(bookId)total('Truyện này',ceUsageTotals(bookId,false,rows));
     lines.push('Giờ cao điểm DeepSeek (giá gấp đôi): '+cePeakLabel()+'. Bây giờ: '+(ceDeepSeekPeak(new Date())?'cao điểm':'thấp điểm')+'.');
     lines.push('Giới hạn hôm nay: '+ceConfig('daily_request_limit','0')+' lượt / '+ceConfig('daily_token_limit','0')+' token (0 = không giới hạn).');
     return lines.join('\n');
 }
+// Monthly DeepSeek budget in USD (0 = off), checked before each DeepSeek call against this month's estimated spend.
+function ceMonthlyBudget() { var raw=ceConfig('monthly_budget_usd','0').trim().replace(',','.'); var n=/^\d+(?:\.\d+)?$/.test(raw)?parseFloat(raw):0; return n>0?n:0; }
+function ceMonthSpend() {
+    var month=ceUsageDay().slice(0,7),totals=ceUsageTotals(null,false),sum=0;
+    for(var k in totals)if(totals[k].provider==='deepseek' && totals[k].day.slice(0,7)===month)sum+=totals[k].estimate+totals[k].cost;
+    return sum;
+}
 function ceSpendCheck(ctx) {
+    var budget=ctx.provider==='deepseek'?ceMonthlyBudget():0;
+    if(budget && ceMonthSpend()>=budget)throw ceError('Đã chạm ngân sách DeepSeek tháng này (~$'+ceMoney(ceMonthSpend())+' / $'+ceMoney(budget)+'). Tăng ngân sách trong cấu hình hoặc dùng nguồn miễn phí.',false);
     if ((ctx.provider==='deepseek' || ctx.provider==='custom' || ctx.provider==='openrouter' && ctx.remote!=='openrouter/free' && !/:free$/.test(ctx.remote)) && ceConfig('allow_paid','false')!=='true')
         throw ceError('Nguồn có thể tính phí bị khóa. Bật Cho phép nguồn trả phí trong cấu hình để dùng.',false);
     var names=['daily_request_limit','daily_token_limit'], limits=[];
@@ -1101,8 +1204,22 @@ function ceUsageStart(ctx,bookId) {
     if(localDatabase.upsert('',CE_USAGE_TABLE,entry.key,JSON.stringify(entry.row))===false)throw ceError('Không lưu được thống kê; chưa gọi AI.',false);
     return entry;
 }
-function ceUsageFinish(entry,usage,failed) {
-    var r=entry.row; usage=usage||{}; r.failed=!!failed; r.input=ceUsageNumber(usage.prompt_tokens);r.output=ceUsageNumber(usage.completion_tokens);r.tokens=ceUsageNumber(usage.total_tokens);
+// Why a call failed, kept as a short code in the usage row (never the provider's message or any text).
+var CE_REASON_LABELS={net:'mất kết nối/quá giờ',quota_day:'hết hạn mức ngày (429)',quota_min:'giới hạn theo phút (429)',overload:'máy chủ quá tải (5xx)',
+    auth:'sai key/không có quyền (401/403)',billing:'hết số dư (402)',bad_request:'yêu cầu bị từ chối (400)',http:'lỗi HTTP khác',
+    truncated:'kết quả bị cắt (chương quá dài)',bad:'kết quả không hợp lệ, bị loại'};
+function ceHttpReason(status,limit) {
+    if(status===429)return limit && limit.daily?'quota_day':'quota_min';
+    if(status>=500)return 'overload'; if(status===401||status===403)return 'auth'; if(status===402)return 'billing'; if(status===400)return 'bad_request';
+    return 'http';
+}
+// A reply that arrived (and may have been billed) but was rejected: keep its tokens, mark it so it is not counted as done.
+function ceUsageReject(entry,reason) {
+    var r=entry.row; r.rejected=true; r.reason=reason;
+    try { localDatabase.upsert('',CE_USAGE_TABLE,entry.key,JSON.stringify(r)); } catch(e) {}
+}
+function ceUsageFinish(entry,usage,failed,reason) {
+    var r=entry.row; usage=usage||{}; r.failed=!!failed; if(reason)r.reason=reason; r.input=ceUsageNumber(usage.prompt_tokens);r.output=ceUsageNumber(usage.completion_tokens);r.tokens=ceUsageNumber(usage.total_tokens);
     if(r.tokens===null && r.input!==null && r.output!==null)r.tokens=r.input+r.output;
     r.cost=ceUsageNumber(usage.cost);
     r.estimate=r.provider==='deepseek' && r.cost===null ? ceEstimateCost(r.model,usage) : null;
