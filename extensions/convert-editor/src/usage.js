@@ -7,6 +7,7 @@ function execute() {
             for(var key in totals){any=true;var t=totals[key];lines.push(key+': '+t.requests+' lượt; '+t.tokens+' token đã báo (vào '+t.input+', ra '+t.output+'); '+t.missing+' lượt thiếu token; '+(t.failed||0)+' lượt lỗi không có usage; chi phí '+t.cost+' đã báo'+(t.estimated?'; ước tính ~$'+ceMoney(t.estimate)+' cho '+t.estimated+' lượt DeepSeek theo bảng giá':'')+'; '+t.costMissing+' lượt chưa rõ chi phí.');}
             if(!any)lines.push('Chưa ghi nhận lượt gọi.');
         }
+        lines.push('Giờ cao điểm DeepSeek (giá gấp đôi): '+cePeakLabel()+'. Bây giờ: '+(ceDeepSeekPeak(new Date())?'cao điểm':'thấp điểm')+'.');
         lines.push('Giới hạn hôm nay: '+ceConfig('daily_request_limit','0')+' lượt / '+ceConfig('daily_token_limit','0')+' token (0 = không giới hạn). Kiểm tra trước từng lượt; có thể vượt do một lượt hoặc gọi đồng thời. Không gồm máy khác/lịch sử trước bản này.');
         return Response.success(lines.join('\n'));
     }catch(e){return Response.error('Không đọc được thống kê: '+String(e.message));}
