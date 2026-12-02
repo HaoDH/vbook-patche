@@ -13,6 +13,9 @@ function execute() {
         api_key:{title:'DeepSeek API key',subtitle:'Dùng khi chọn model DeepSeek, và là nguồn dự phòng khi nguồn miễn phí hết hạn mức. Chỉ gọi api.deepseek.com. Không chia sẻ khóa API.',default:'',mode:'input',format:'text'},
         fallback_deepseek:{title:'Tự chuyển sang DeepSeek khi nguồn free hết hạn mức',subtitle:'Tắt mặc định. Khi bật cùng Cho phép nguồn có thể tính phí và có DeepSeek key: có thể dùng DeepSeek Flash nếu nguồn chính hết hạn mức ngày/quá tải hoặc trả kết quả lỗi/bị cắt. Giới hạn theo phút được chờ rồi thử lại trên cùng nguồn. Thiếu khóa/endpoint/model và lỗi HTTP 401/402/403 báo trực tiếp, không chuyển DeepSeek. Mỗi lượt dự phòng có thể tính phí.',default:'false',mode:'toggle'},
         allow_paid:{title:'Cho phép nguồn có thể tính phí',subtitle:'Tắt mặc định: chặn DeepSeek, tùy chỉnh và OpenRouter không có đuôi :free. Dự phòng cần bật riêng. Gemini/Groq/Cloudflare phụ thuộc gói tài khoản của bạn; không bảo đảm hóa đơn 0.',default:'false',mode:'toggle'},
+        monthly_budget_usd:{title:'Ngân sách DeepSeek mỗi tháng (USD)',subtitle:'0 = không giới hạn. Ví dụ 1 hoặc 0.5. Trước mỗi lượt DeepSeek, so với chi phí ước tính tháng này theo bảng giá; chạm mức thì dừng và báo lỗi, không gọi thêm. Là ước tính, không phải hóa đơn.',default:'0',mode:'input',format:'text'},
+        free_chain:{title:'Thử các nguồn miễn phí khác trước khi trả phí',subtitle:'Bật mặc định. Khi nguồn đang chọn hết hạn mức/quá tải/trả kết quả lỗi, thử lần lượt các nguồn miễn phí đã nhập khóa (Gemini, Groq, Cloudflare, OpenRouter :free) trước khi dùng dự phòng DeepSeek. Nguồn chưa nhập khóa được bỏ qua.',default:'true',mode:'toggle'},
+        free_chain_order:{title:'Thứ tự nguồn miễn phí dự phòng',subtitle:'Danh sách ID model cách nhau bằng dấu phẩy. Mặc định: gemini-flash-lite,groq-free,cloudflare-free,openrouter-free.',default:'gemini-flash-lite,groq-free,cloudflare-free,openrouter-free',mode:'input',format:'text'},
         daily_request_limit:{title:'Giới hạn lượt gọi AI mỗi ngày trên máy',subtitle:'0 = không giới hạn. Tính cả thử lại/chia nhỏ/dự phòng, không tính cache. Ngày theo đồng hồ máy. Gọi đồng thời có thể vượt; không phải hạn mức hóa đơn.',default:'0',mode:'input',format:'number'},
         daily_token_limit:{title:'Giới hạn token đã báo mỗi ngày trên máy',subtitle:'0 = không giới hạn. Kiểm tra trước mỗi lượt; một lượt có thể vượt số còn lại. Thiếu usage sẽ dừng lượt tiếp khi bật giới hạn. Không phải hạn mức hóa đơn.',default:'0',mode:'input',format:'number'},
         reedit_chapter:{title:'Mục chương biên tập lại',subtitle:'Số thứ tự mục lục từ 1; để trống dùng chương hiện tại. Xem tên chương trong hành động trước khi chạy. Giữ cache cũ đến khi thành công.',default:'',mode:'input',format:'number'},
@@ -57,6 +60,7 @@ function execute() {
     if (id) {
         config.ce_characters = {title:'Bộ nhớ nhân vật của truyện',subtitle:'Key: tên/biệt danh trong bản convert; value: cách viết muốn giữ. Tự học không ghi đè mục đã có.',mode:'database'};
         config.ce_places = {title:'Bộ nhớ địa điểm của truyện',subtitle:'Key: tên trong bản convert; value: cách viết chuẩn. Mỗi truyện lưu riêng.',mode:'database'};
+        config.ce_address = {title:'Bộ nhớ xưng hô của truyện',subtitle:'Key: người nói|người nghe (vd Lâm Động|Tiêu Viêm); value: cách xưng – gọi (vd ta – ngươi). Tự học từ lượt biên tập, không ghi đè mục đã có; chỉ gửi khi cả hai tên có trong chương.',mode:'database'};
         config.ce_terms = {title:'Bộ nhớ thuật ngữ / tổ chức',subtitle:'Cảnh giới, công pháp, tông môn… Key: tên gốc; value: cách viết muốn dùng.',mode:'database'};
         config['memory_revision_' + id] = {title:'Phiên bản bộ nhớ của truyện',subtitle:'Mặc định 1. Sau khi sửa tên thủ công, tăng số này nếu muốn biên tập lại cả các đoạn đã lưu; có thể tốn API. Sau đó tải lại chương.',default:'1',mode:'input',format:'number'};
     }
@@ -76,10 +80,10 @@ function execute() {
         for (var f=0; f<providerFields[source].length; f++) delete config[providerFields[source][f]];
     }
     if (ceConfig('ce_advanced','false') !== 'true') {
-        var advanced = ['plain_output','reasoning_effort','chapter_context','normalize_names','review_pass','batch_short','offpeak_batch','remote_catalog','temperature','few_shot','daily_request_limit','daily_token_limit','auto_split','request_timeout','auto_memory','shared_glossary','ce_shared_memory','system_prompt','editing_prompts'];
+        var advanced = ['free_chain_order','plain_output','reasoning_effort','chapter_context','normalize_names','review_pass','batch_short','offpeak_batch','remote_catalog','temperature','few_shot','daily_request_limit','daily_token_limit','auto_split','request_timeout','auto_memory','shared_glossary','ce_shared_memory','system_prompt','editing_prompts'];
         for (var n=0; n<advanced.length; n++) delete config[advanced[n]];
         if (id) {
-            delete config.ce_characters; delete config.ce_places; delete config.ce_terms;
+            delete config.ce_characters; delete config.ce_places; delete config.ce_terms; delete config.ce_address;
             delete config['memory_revision_' + id];
         }
     }

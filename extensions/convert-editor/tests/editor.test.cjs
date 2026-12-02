@@ -25,7 +25,7 @@ test('usage pagination counts older rows and malformed numeric usage remains unk
  for(let i=0;i<501;i++)h.rows.set('|ce_usage|'+i,JSON.stringify({day:d,provider:'deepseek',book:'book-1',tokens:1,input:1,output:0,cost:null}));
  h.rows.set('|ce_usage|bad',JSON.stringify({day:d,provider:'deepseek',book:'book-1'}));
  assert.equal(h.run('translate.js','Test.','vi','qaa','chapterContent').code,1);assert.equal(h.calls.length,0);
- const stats=h.run('usage.js').data;assert.match(stats,/502 lượt/);assert.match(stats,/1 lượt thiếu token/);assert.ok(!stats.includes('NaN'));
+ const stats=h.run('usage.js').data;assert.match(stats,/502 lượt, 501 xong, 0 lỗi, 1 thiếu usage/);assert.ok(!stats.includes('NaN'));
 });
 test('OpenRouter free router is permitted with paid generation locked',()=>{
  const h=host({translate_model:'openrouter-free',openrouter_model:'openrouter/free',openrouter_api_key:'or-test',allow_paid:'false'});
@@ -461,7 +461,7 @@ test('usage records returned tokens/cost on failed and successful attempts witho
 });
 test('request limits count retries; token limits stop on missing usage and after observed total',()=>{
  const h=host({daily_request_limit:'1'});h.run('translate.js','One.','vi','qaa','chapterContent');assert.equal(h.run('translate.js','Two.','vi','qaa','chapterContent').code,1);assert.equal(h.calls.length,1);
- const missing=host({daily_token_limit:'100'});missing.run('translate.js','One.','vi','qaa','chapterContent');assert.equal(missing.run('translate.js','Two.','vi','qaa','chapterContent').code,1);assert.equal(missing.calls.length,1);assert.match(missing.run('usage.js').data,/1 lượt thiếu token/);
+ const missing=host({daily_token_limit:'100'});missing.run('translate.js','One.','vi','qaa','chapterContent');assert.equal(missing.run('translate.js','Two.','vi','qaa','chapterContent').code,1);assert.equal(missing.calls.length,1);assert.match(missing.run('usage.js').data,/1 thiếu usage/);
  const used=host({daily_token_limit:'10'});used.usage={total_tokens:12};used.run('translate.js','One.','vi','qaa','chapterContent');assert.equal(used.run('translate.js','Two.','vi','qaa','chapterContent').code,1);assert.equal(used.calls.length,1);
 });
 test('re-edit selects one-based TOC item, retains cache on failure, replaces only after success',()=>{
@@ -638,7 +638,7 @@ test('network failures and HTTP errors without usage do not block the day under 
   h.status=200;h.usage={total_tokens:10};
   assert.equal(h.run('translate.js','Ba.','vi','qaa','chapterContent').code,0);
   assert.equal(h.calls.length,7);
-  const stats=h.run('usage.js').data;assert.match(stats,/0 lượt thiếu token; 6 lượt lỗi không có usage/);
+  const stats=h.run('usage.js').data;assert.match(stats,/Tổng: \d+ lượt, \d+ xong, 6 lỗi, \d+ token/);
   const ok=host({daily_token_limit:'100'});ok.run('translate.js','One.','vi','qaa','chapterContent');   // success without usage still blocks
   assert.equal(ok.run('translate.js','Two.','vi','qaa','chapterContent').code,1);
 });
@@ -731,9 +731,10 @@ test('shared helpers stay byte-identical with the Local extension',()=>{
   function v(s,name){const m=new RegExp('^var '+name+' = [\\s\\S]*?;\\n(?=\\n|\\S)','m').exec(s);assert.ok(m,name);return m[0];}
   for(const name of ['ceLoadMemory','ceHasTerm','ceCountTerm','ceMemoryContext','ceTermOk','ceRemember','ceExportMemory','ceImportMemory','ceConfig','ceBook',
     'ceStylePrompt','cePlainText','ceKey','ceCached','ceDefaultSystemPrompt','cePrompt','ceError','ceCheckOutput','ceFewShot','ceTemperature','ceSplitText',
-    'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary'])
+    'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary',
+    'ceParsePlain','ceSendPrompt','ceSendTermsHint','ceTts','ceNormalizeNames','ceReplaceTerm','ceHeadingNumber','ceChapterContext','ceStoreTail','ceLoadAddress','ceAddressContext','ceRememberAddress'])
     assert.equal(fn(local,name),fn(cloud,name),'diverged: '+name+' — apply the same change to both extensions');
-  for(const name of ['CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
+  for(const name of ['CE_ADDRESS_TABLE','CE_ADDRESS_HINT','CE_TERMS_MARK','CE_JSON_CONTRACT','CE_PLAIN_CONTRACT','CE_TAIL_SIZE','CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
     assert.equal(v(local,name),v(cloud,name),'diverged: '+name);
 });
 
@@ -778,7 +779,7 @@ test('DeepSeek cost is estimated from list prices with cache-hit tokens; reporte
   const row=[...h.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v))[0];
   const peak=0.4*0.006+0.6*0.3+0.5*1.2;assert.ok([peak,peak/2].some(x=>Math.abs(row.estimate-x)<1e-9),String(row.estimate));
   assert.equal(row.model,'deepseek-flash');assert.equal(row.cost,null);
-  assert.match(h.run('usage.js').data,/ước tính ~\$0\.\d+ cho 1 lượt DeepSeek/);
+  assert.match(h.run('usage.js').data,/DeepSeek 1 lượt \(1 xong\), 1\.500\.000 token, ~\$0\.\d+\n/);
   const pro=host({translate_model:'deepseek-v4-pro'});pro.respond=input=>input;pro.usage={prompt_tokens:100,completion_tokens:100,total_tokens:200};
   pro.run('translate.js','Một.','vi','qaa','chapterContent');
   const prow=[...pro.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v))[0];
@@ -882,4 +883,67 @@ test('review pass re-reads only suspicious drafts and keeps the closer result',(
   const out=run(h,source).data;assert.equal(h.calls.length,2);assert.match(h.calls[1].body.messages[1].content,/^NGUỒN:/);assert.ok(out.length>1000);
   const normal=host({review_pass:'true'});normal.respond=input=>input;run(normal,source);assert.equal(normal.calls.length,1);
   const off=host();let m=0;off.respond=()=>++m===1?source.slice(0,500):'x';run(off,source);assert.equal(off.calls.length,1);
+});
+
+
+test('usage report: one line per day, old DeepSeek rows priced as an upper bound, totals and per-call cost',()=>{
+  const h=host();
+  h.rows.set('|ce_usage|a',JSON.stringify({day:'2026-11-29',provider:'deepseek',model:'deepseek-flash',book:'book-1',input:1000000,output:1000000,tokens:2000000,cost:null}));
+  h.rows.set('|ce_usage|b',JSON.stringify({day:'2026-11-29',provider:'gemini',book:'book-1',failed:true,tokens:null}));
+  h.rows.set('|ce_usage|c',JSON.stringify({day:'2026-12-01',provider:'gemini',book:'other',input:5,output:5,tokens:10,cost:null}));
+  const lines=h.run('usage.js').data.split('\n');
+  const d1=lines.find(l=>l.startsWith('01/12:')),d29=lines.find(l=>l.startsWith('29/11:'));
+  assert.ok(lines.indexOf(d1)<lines.indexOf(d29));
+  assert.equal(d29,'29/11: DeepSeek 1 lượt (1 xong), 2.000.000 token, ~$1.50 (≤) · Gemini 1 lượt (0 xong, 1 lỗi), 0 token');
+  assert.match(lines.find(l=>l.startsWith('Tổng:')),/3 lượt, 2 xong, 1 lỗi, 2\.000\.010 token, DeepSeek ~\$1\.50 \(≤\)/);
+  assert.match(lines.find(l=>l.startsWith('Truyện này:')),/2 lượt, 1 xong, 1 lỗi/);
+  assert.equal(h.calls.length,0);
+});
+
+// ---- 1.11.0: error reasons, free chain, monthly budget, address memory ----
+test('usage records why calls failed and lists reasons; rejected replies are not counted as done',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',fallback_deepseek:'false',free_chain:'false'});
+  h.errorBody='{"error":{"details":[{"quotaId":"GenerateRequestsPerDayPerProject"}]}}';h.status=429;run(h,'Một.');
+  h.errorBody='{}';h.status=401;run(h,'Hai.');
+  h.errorBody=undefined;h.status=200;h.bad=false;h.payload=()=>({});run(h,'Ba.');
+  const rows=[...h.rows.entries()].filter(([k])=>k.includes('|ce_usage|')).map(([,v])=>JSON.parse(v));
+  assert.deepEqual(rows.map(r=>r.reason),['quota_day','auth','bad']);
+  const report=h.run('usage.js').data;
+  assert.match(report,/Lý do lỗi 7 ngày: .*Gemini: hết hạn mức ngày \(429\) 1/);assert.match(report,/sai key\/không có quyền/);assert.match(report,/1 bị loại/);
+  assert.match(report,/Tổng: 3 lượt, 0 xong, 2 lỗi, 1 bị loại/);
+});
+
+test('free chain tries other configured free sources before paid DeepSeek',()=>{
+  const h=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',groq_api_key:'q',cloudflare_api_key:'c'});   // no Cloudflare account id
+  h.errorBody='{"error":"PerDay quota"}';h.statusFor=url=>url.includes('generativelanguage')?429:200;
+  assert.equal(run(h,'Nội dung.').code,0);
+  assert.deepEqual(h.calls.map(c=>c.url.includes('groq')?'groq':c.url.includes('generativelanguage')?'gemini':'other'),['gemini','groq']);
+  const off=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',groq_api_key:'q',free_chain:'false'});
+  off.errorBody='{"error":"PerDay quota"}';off.statusFor=url=>url.includes('generativelanguage')?429:200;run(off,'Nội dung.');
+  assert.ok(off.calls.some(c=>c.url.includes('deepseek')));assert.ok(!off.calls.some(c=>c.url.includes('groq')));
+  const auth=host({translate_model:'gemini-flash-lite',gemini_api_key:'g',groq_api_key:'q'});auth.errorBody='{}';auth.statusFor=url=>url.includes('generativelanguage')?401:200;
+  assert.equal(run(auth,'Nội dung.').code,1);assert.equal(auth.calls.length,1);   // bad key is surfaced, not chained
+});
+
+test('monthly DeepSeek budget stops calls once this month reaches it and shows in the report',()=>{
+  const h=host({monthly_budget_usd:'1'});const month=new Date().toISOString().slice(0,7);
+  const d=new Date(),day=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+  h.rows.set('|ce_usage|old',JSON.stringify({day:day,provider:'deepseek',model:'deepseek-flash',book:'x',input:1,output:1,tokens:2,cost:null,estimate:1.2}));
+  const r=run(h,'Nội dung.');assert.equal(r.code,1);assert.match(r.data,/ngân sách DeepSeek/);assert.equal(h.calls.length,0);
+  assert.match(h.run('usage.js').data,/Ngân sách DeepSeek tháng này: ~\$1\.20 \/ \$1\.00/);
+  const ok=host({monthly_budget_usd:'5'});ok.rows.set('|ce_usage|old',JSON.stringify({day:day,provider:'deepseek',book:'x',tokens:2,input:1,output:1,estimate:1.2}));
+  assert.equal(run(ok,'Nội dung.').code,0);
+  const gem=host({monthly_budget_usd:'1',translate_model:'gemini-flash-lite',gemini_api_key:'g'});gem.rows.set('|ce_usage|old',JSON.stringify({day:day,provider:'deepseek',book:'x',tokens:2,input:1,output:1,estimate:1.2}));
+  assert.equal(run(gem,'Nội dung.').code,0);   // free sources are not limited by the DeepSeek budget
+  assert.ok(month);
+});
+
+test('address memory is learned from the reply and sent only when both characters appear',()=>{
+  const h=host();h.rawContent='Lâm Động nói với Tiêu Viêm.\n@@TERMS@@\n[["address","Lâm Động","Tiêu Viêm","ta – ngươi"],["address","Lâm Động","Lâm Động","x"],["address","A","B","quá: dài"]]';
+  run(h,'Lâm động nói với Tiêu Viêm.');assert.equal(h.rows.get('book-1|ce_address|Lâm Động|Tiêu Viêm'),'ta – ngươi');
+  assert.equal([...h.rows.keys()].filter(k=>k.includes('|ce_address|')).length,1);
+  assert.match(h.calls[0].body.messages[0].content,/"address"/);
+  h.rawContent=undefined;h.respond=input=>input;
+  run(h,'Lâm Động gặp Tiêu Viêm lần nữa.');assert.match(h.calls[1].body.messages[0].content,/XƯNG HÔ ĐÃ DÙNG[\s\S]*Lâm Động nói với Tiêu Viêm: ta – ngươi/);
+  run(h,'Lâm Động đi một mình.');assert.ok(!h.calls[2].body.messages[0].content.includes('XƯNG HÔ ĐÃ DÙNG'));
 });
