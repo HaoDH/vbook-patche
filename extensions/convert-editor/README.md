@@ -1,3 +1,7 @@
+## 1.11.1
+
+- **Chế độ dễ nghe TTS chuyển sang tắt mặc định** và nằm trong cài đặt nâng cao. Văn bản hiển thị đúng như AI biên tập, không còn tự đổi %, km, số La Mã hay dấu câu. Chỉ bật nếu nghe truyện bằng giọng đọc.
+
 ## Nâng cấp 1.11.0
 
 - **Lý do lỗi trong thống kê**: mỗi lượt lỗi ghi loại lỗi (hết hạn mức ngày, giới hạn theo phút, quá tải, sai key, hết số dư, bị cắt, kết quả bị loại). Màn thống kê có dòng **Lý do lỗi 7 ngày**. Kết quả bị loại không còn tính là “xong”.
@@ -59,13 +63,13 @@ Trong menu chương: **Biên tập lại chương này** yêu cầu xác nhận;
 - Lỗi mạng hoặc lỗi HTTP không có usage được ghi là "lượt lỗi", không còn khóa giới hạn token cả ngày. Lượt thành công mà thiếu usage vẫn dừng như trước.
 - Chương rõ ràng vượt ngân sách đầu ra của nguồn (vd Cloudflare 8192 token) được chia đôi trước khi gửi, tránh trả tiền cho kết quả bị cắt. Nửa sau nhận đoạn cuối nửa trước làm ngữ cảnh để giữ tên và xưng hô.
 
-# DeepSeek – Biên tập truyện convert 1.11.0
+# DeepSeek – Biên tập truyện convert 1.11.1
 
 Biên tập bản convert tiếng Việt thành tiếng Việt tự nhiên bằng DeepSeek, Gemini, OpenRouter, Groq, Cloudflare, API tương thích hoặc model trên PC qua LAN. Gửi nguyên chương để AI có đủ ngữ cảnh và tự sửa ngắt dòng; không ép giữ số đoạn.
 
 ## Cập nhật trong vBook
 
-Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **30**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
+Làm mới nguồn https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/plugin.json rồi cập nhật extension lên metadata **31**. Không gỡ extension. Tên, nguồn và URL ZIP giữ nguyên để giữ cấu hình, API key và bộ nhớ.
 
 URL ZIP cố định: https://raw.githubusercontent.com/HaoDH/vbook-patche/main/extensions/convert-editor.zip
 

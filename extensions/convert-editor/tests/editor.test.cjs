@@ -798,7 +798,7 @@ const run=(h,text)=>h.run('translate.js',text,'vi','qaa','chapterContent');
 const cacheRows=h=>[...h.rows.entries()].filter(([k])=>k.includes('|edited_chapters|')).map(([,v])=>JSON.parse(v));
 
 test('listening mode cleans text for TTS on display only and can be turned off',()=>{
-  const h=host();h.respond=()=>'Hắn hét！！！ Tăng 50% sức mạnh, đi 3~5 km...... Thật sao???\n=====\nĐạt tầng IX 😀 & cấp V.';
+  const h=host({tts_friendly:'true'});h.respond=()=>'Hắn hét！！！ Tăng 50% sức mạnh, đi 3~5 km...... Thật sao???\n=====\nĐạt tầng IX 😀 & cấp V.';
   const shown=run(h,'Nội dung gốc.').data;
   assert.equal(shown,'Hắn hét! Tăng 50 phần trăm sức mạnh, đi 3 đến 5 ki-lô-mét… Thật sao?\n\nĐạt tầng 9 và cấp 5.');
   assert.match(cacheRows(h)[0].text,/！！！/);   // cache keeps the AI text
@@ -946,4 +946,9 @@ test('address memory is learned from the reply and sent only when both character
   h.rawContent=undefined;h.respond=input=>input;
   run(h,'Lâm Động gặp Tiêu Viêm lần nữa.');assert.match(h.calls[1].body.messages[0].content,/XƯNG HÔ ĐÃ DÙNG[\s\S]*Lâm Động nói với Tiêu Viêm: ta – ngươi/);
   run(h,'Lâm Động đi một mình.');assert.ok(!h.calls[2].body.messages[0].content.includes('XƯNG HÔ ĐÃ DÙNG'));
+});
+
+test('listening mode is off by default: the edited text is shown exactly as the AI wrote it',()=>{
+  const h=host();h.respond=()=>'Tăng 50% sức mạnh, tầng IX！！！';
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').data,'Tăng 50% sức mạnh, tầng IX！！！');
 });

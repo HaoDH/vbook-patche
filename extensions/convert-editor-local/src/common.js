@@ -170,7 +170,7 @@ function ceImportMemory(bookId) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.5.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.5.1';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -701,12 +701,12 @@ function ceReplaceTerm(text, term, replacement) {
     return out + text.substring(from);
 }
 
-// Listening mode (tts_friendly, on by default): deterministic clean-up applied when the chapter is shown, never stored,
+// Listening mode (tts_friendly, off by default; only for listening with TTS): deterministic clean-up applied when the chapter is shown, never stored,
 // so toggling it needs no new AI call. Collapses runs of punctuation, drops decorative divider lines and emoji, turns
 // Chinese punctuation/brackets into Vietnamese ones and spells out a few symbols a Vietnamese voice reads badly.
 var CE_ROMAN = {I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10,XI:11,XII:12,XIII:13,XIV:14,XV:15,XVI:16,XVII:17,XVIII:18,XIX:19,XX:20};
 function ceTts(text) {
-    if (ceConfig('tts_friendly', 'true') !== 'true' || !text) return text;
+    if (ceConfig('tts_friendly', 'false') !== 'true' || !text) return text;
     var t = String(text);
     var map = {'，':', ','。':'. ','！':'! ','？':'? ','：':': ','；':'; ','（':' (','）':') ','、':', ','「':'“','」':'”','『':'“','』':'”','【':'[','】':']','〖':'[','〗':']','〔':'(','〕':')','～':'~'};
     t = t.replace(/[，。！？：；（）、「」『』【】〖〗〔〕～]/g, function (c) { return map[c]; });

@@ -17,7 +17,7 @@ function execute() {
         auto_split:{title:'Tự chia nhỏ khi chương bị cắt',subtitle:'Khi model trả kết quả bị cắt vì chương quá dài (context nhỏ), tự chia đôi chương và biên tập từng nửa trên cùng server rồi ghép lại.',default:'true',mode:'toggle'},
         temperature:{title:'Độ sáng tạo (temperature)',subtitle:'0–2, để trống = 0.2 (bám sát bản gốc). Tăng nhẹ (0.4–0.7) nếu câu văn quá cứng. Đổi giá trị sẽ tạo kết quả mới cho chương chưa lưu với giá trị đó.',default:'',mode:'input',format:'text'},
         few_shot:{title:'Thêm ví dụ mẫu cho model nhỏ',subtitle:'Gửi kèm 3 cặp câu convert → biên tập cho Groq, Cloudflare, Tùy chỉnh và PC local để model nhỏ hiểu cách sửa. Không áp dụng cho DeepSeek/Gemini/OpenRouter. Không làm mất cache.',default:'true',mode:'toggle'},
-        tts_friendly:{title:'Chế độ dễ nghe (đọc TTS)',subtitle:'Làm sạch văn bản khi hiển thị để giọng đọc trơn hơn: gộp dấu …/!!!/???, bỏ dòng kẻ trang trí và emoji, đổi dấu câu/ngoặc Trung sang dấu Việt, đọc %, km, kg, số La Mã sau tầng/cấp/quyển. Không gọi model, không đổi cache; tắt là thấy lại bản gốc của model.',default:'true',mode:'toggle'},
+        tts_friendly:{title:'Chế độ dễ nghe khi đọc bằng TTS (tắt mặc định)',subtitle:'Chỉ bật nếu nghe truyện bằng giọng đọc: viết lại một số ký hiệu (%, km, số La Mã) thành chữ. Làm sạch văn bản khi hiển thị để giọng đọc trơn hơn: gộp dấu …/!!!/???, bỏ dòng kẻ trang trí và emoji, đổi dấu câu/ngoặc Trung sang dấu Việt, đọc %, km, kg, số La Mã sau tầng/cấp/quyển. Không gọi model, không đổi cache; tắt là thấy lại bản gốc của model.',default:'false',mode:'toggle'},
         plain_output:{title:'Model trả văn bản thuần (không bọc JSON)',subtitle:'Bật: model trả thẳng toàn văn, dễ hơn cho model nhỏ và không còn lỗi “trả sai JSON”. Vẫn nhận kết quả JSON kiểu cũ. Bật mục này thì JSON mode không được gửi. Không làm mất cache.',default:'true',mode:'toggle'},
         chapter_context:{title:'Giữ mạch giữa các chương',subtitle:'Gửi kèm khoảng 600 ký tự cuối chương trước (đã biên tập) để giữ tên, xưng hô và giọng kể. Chỉ dùng khi tiêu đề có số chương (Chương 12…) và chương trước đã biên tập. Không làm mất cache.',default:'true',mode:'toggle'},
         normalize_names:{title:'Chuẩn hóa tên sau biên tập',subtitle:'Nếu tên nhân vật/địa điểm trong bộ nhớ còn sót dạng convert trong kết quả, tự thay bằng dạng đã lưu. Không gọi model thêm.',default:'true',mode:'toggle'},
@@ -39,7 +39,7 @@ function execute() {
     }
     config.ce_advanced = {title:'Hiện cài đặt nâng cao',subtitle:'Hiện prompt và bộ nhớ tên dùng chung; cài đặt đã lưu vẫn áp dụng khi ẩn.',default:'false',mode:'toggle'};
     if (ceConfig('ce_advanced','false') !== 'true') {
-        var advanced = ['plain_output','chapter_context','normalize_names','temperature','few_shot','auto_memory','shared_glossary','ce_shared_memory','system_prompt','editing_prompts'];
+        var advanced = ['tts_friendly','plain_output','chapter_context','normalize_names','temperature','few_shot','auto_memory','shared_glossary','ce_shared_memory','system_prompt','editing_prompts'];
         for (var i=0; i<advanced.length; i++) delete config[advanced[i]];
         if (id) {
             delete config.ce_characters; delete config.ce_places; delete config.ce_terms; delete config.ce_address;
