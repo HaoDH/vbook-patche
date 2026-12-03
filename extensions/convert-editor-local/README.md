@@ -1,3 +1,7 @@
+## Nâng cấp 1.6.0 (chất lượng bản dịch)
+
+Các tính năng giống bản cloud 1.12.0: hành động **Nhập danh sách tên** (từ danh sách bạn dán và từ điển Names của vBook), bộ nhớ giới tính và vai vế nhân vật, văn mẫu riêng cho từng truyện, tùy chọn biên tập cả tiêu đề chương (tắt mặc định) và chuẩn hóa tên trong mục lục mà không gọi AI.
+
 ## 1.5.1 (metadata 12)
 
 - **Chế độ dễ nghe TTS chuyển sang tắt mặc định** (cài đặt nâng cao). Văn bản hiển thị đúng như model biên tập.

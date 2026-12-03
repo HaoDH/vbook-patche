@@ -1,3 +1,13 @@
+## Nâng cấp 1.12.0 (chất lượng bản dịch)
+
+Không cần gỡ extension; cache, API key và bộ nhớ tên được giữ nguyên. Chương đã lưu chỉ biên tập lại khi bạn đặt văn mẫu hoặc bật sửa tiêu đề.
+
+- **Nhập danh sách tên**: dán vào ô “Danh sách tên nhập nhanh” của truyện, mỗi dòng `tên convert=tên chuẩn` (thêm `=place` hoặc `=term` cho địa điểm, thuật ngữ; nhiều mục trên một dòng thì cách nhau bằng `;`), rồi chạy hành động **Nhập danh sách tên**. Tên dán vào sẽ ghi đè tên đã học. Hành động này cũng lấy thêm các tên trong từ điển Names của vBook cho truyện đó mà không ghi đè. Không gọi API.
+- **Nhớ giới tính và vai vế nhân vật**: khi chương nói rõ, AI ghi lại thông tin như “Lâm Thanh: nữ, sư tỷ của Tiêu Viêm”. Ở các chương sau có nhân vật đó, thông tin được gửi kèm để AI chọn đúng hắn/nàng, huynh/tỷ thay vì đoán. Bạn sửa được trong “Bộ nhớ giới tính / vai vế nhân vật” ở mục nâng cao.
+- **Văn mẫu của truyện**: dán 1–3 đoạn văn bạn thích (tối đa 1500 ký tự) để AI bắt chước giọng văn, nhịp câu và cách xưng hô. Để trống thì không dùng.
+- **Biên tập cả tiêu đề chương** (nâng cao, tắt mặc định): AI sửa tiêu đề cho tự nhiên. Tiêu đề mới chỉ được nhận khi vẫn đúng số chương.
+- **Chuẩn hóa tên trong mục lục** (bật mặc định): tên nhân vật và địa điểm trong mục lục được thay theo bộ nhớ, không gọi AI.
+
 ## 1.11.1
 
 - **Chế độ dễ nghe TTS chuyển sang tắt mặc định** và nằm trong cài đặt nâng cao. Văn bản hiển thị đúng như AI biên tập, không còn tự đổi %, km, số La Mã hay dấu câu. Chỉ bật nếu nghe truyện bằng giọng đọc.
