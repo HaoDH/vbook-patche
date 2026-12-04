@@ -1,3 +1,9 @@
+## [1.10.0](https://github.com/HaoDH/vbook-patche/compare/v1.9.0...v1.10.0) (2026-12-04)
+
+### ✨ New Features
+
+* support vBook 1.3.3 ARM64 with AI12 ([890f32c](https://github.com/HaoDH/vbook-patche/commit/890f32c28a4d686307e61642bd8f252d9bc74b6c))
+
 ## [1.9.0](https://github.com/HaoDH/vbook-patche/compare/v1.8.0...v1.9.0) (2026-12-03)
 
 ### ✨ New Features
