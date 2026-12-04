@@ -17,48 +17,112 @@ function ceLoadMemory(bookId) {
     return result;
 }
 
-function ceHasTerm(text, term) {
+function ceHasTerm(text, term) { return ceCountTerm(text, term, 1) > 0; }
+
+// Whole-word occurrences of term (letters/digits on either side mean it is part of a longer word); stop early at limit.
+function ceCountTerm(text, term, limit) {
     function word(c) { return !!c && (c.toUpperCase() !== c.toLowerCase() || /[0-9]/.test(c)); }
-    var at = text.indexOf(term);
+    var n = 0, at = text.indexOf(term);
     while (at >= 0) {
-        if (!word(text.charAt(at - 1)) && !word(text.charAt(at + term.length))) return true;
-        at = text.indexOf(term, at + 1);
+        if (!word(text.charAt(at - 1)) && !word(text.charAt(at + term.length)) && ++n === limit) return n;
+        at = text.indexOf(term, at + term.length);
     }
-    return false;
+    return n;
 }
 
 function ceMemoryContext(text, options) {
     if (!options.useMemory) return '';
-    var lines = [], size = 0;
+    // Send the names this chapter uses most first, so a long cast never pushes the main characters out of the 16 slots.
+    var hits = [];
     for (var i = 0; i < options.memoryRows.length; i++) {
-        var row = options.memoryRows[i];
-        if (!ceHasTerm(text, row.source)) continue;
-        var line = row.source + ' => ' + row.target;
-        if (size + line.length > 1500 || lines.length >= 16) break;
+        var count = ceCountTerm(text, options.memoryRows[i].source);
+        if (count) hits.push({row:options.memoryRows[i], count:count, order:i});
+    }
+    hits.sort(function (a, b) { return b.count - a.count || a.order - b.order; });
+    var lines = [], size = 0;
+    for (var h = 0; h < hits.length && lines.length < 16; h++) {
+        var line = hits[h].row.source + ' => ' + hits[h].row.target;
+        if (size + line.length > 1500) continue;
         lines.push(line); size += line.length;
     }
-    return lines.length ? '\nBỘ NHỚ CỤC BỘ (giữ cách viết đã có; yêu cầu riêng/thuật ngữ thủ công được ưu tiên):\n' + lines.join('\n') : '';
+    var out = lines.length ? '\nBỘ NHỚ CỤC BỘ (giữ cách viết đã có; yêu cầu riêng/thuật ngữ thủ công được ưu tiên):\n' + lines.join('\n') : '';
+    return out + cePeopleContext(text, options) + ceAddressContext(text, options);
 }
 
+// Forms of address between two characters ("Lâm Động|Tiêu Viêm" -> "ta – ngươi": how the first speaks to the second),
+// learned from the AI's own replies and sent only when both names occur in the chapter, at most 8 pairs.
+var CE_ADDRESS_TABLE = 'ce_address';
+function ceLoadAddress(bookId) {
+    var out = [];
+    if (!bookId) return out;
+    var rows; try { rows = localDatabase.list(bookId, CE_ADDRESS_TABLE, 0, 300) || []; } catch (e) { rows = []; }
+    for (var i = 0; i < rows.length; i++) {
+        var key = String(rows[i].key || ''), bar = key.indexOf('|'), value = String(rows[i].value || '').trim();
+        if (bar > 0 && bar < key.length - 1 && value && value.length <= 40) out.push({a:key.substring(0, bar).trim(), b:key.substring(bar + 1).trim(), value:value});
+    }
+    return out;
+}
+function ceAddressContext(text, options) {
+    if (!options.useMemory || !options.addressRows || !options.addressRows.length) return '';
+    var lines = [];
+    for (var i = 0; i < options.addressRows.length && lines.length < 8; i++) {
+        var r = options.addressRows[i];
+        if (ceNameInText(text, r.a, options) && ceNameInText(text, r.b, options)) lines.push(r.a + ' nói với ' + r.b + ': ' + r.value);
+    }
+    return lines.length ? '\nXƯNG HÔ ĐÃ DÙNG (giữ nhất quán trừ khi quan hệ thay đổi rõ trong chương):\n' + lines.join('\n') : '';
+}
+function ceRememberAddress(term, output, options) {
+    if (term.length !== 4) return;
+    var a = typeof term[1] === 'string' ? term[1].trim() : '', b = typeof term[2] === 'string' ? term[2].trim() : '', v = typeof term[3] === 'string' ? term[3].trim() : '';
+    if (!ceTermOk('character', a) || !ceTermOk('character', b) || a === b) return;
+    if (!v || v.length > 40 || /[\n\r<>:=|{}]/.test(v) || !ceHasTerm(output, a) || !ceHasTerm(output, b)) return;
+    for (var j = 0; j < options.addressRows.length; j++) if (options.addressRows[j].a === a && options.addressRows[j].b === b) return;
+    try {
+        if (localDatabase.count(options.bookId, CE_ADDRESS_TABLE) >= 300) return;
+        var existing = localDatabase.get(options.bookId, CE_ADDRESS_TABLE, a + '|' + b);
+        if (existing !== null && existing !== undefined) return;
+        if (localDatabase.upsert(options.bookId, CE_ADDRESS_TABLE, a + '|' + b, v) !== false) options.addressRows.push({a:a, b:b, value:v});
+    } catch (e) {}
+}
+
+
+// A learnable name: short, one line, no punctuation soup, not a pronoun; names of people/places start with a capital.
+function ceTermOk(kind, value) {
+    if (typeof value !== 'string') return false;
+    value = value.trim();
+    if (value.length < 2 || value.length > 80 || /[\n\r<>:=/;,!?]/.test(value)) return false;
+    if (value.split(/\s+/).length > 8 || /^(hắn|nàng|chàng|nó|ta|ngươi|tôi|bạn|một|nhưng|vậy|đây|kia)$/i.test(value)) return false;
+    return kind === 'term' || (value.charAt(0).toUpperCase() === value.charAt(0) && value.charAt(0).toLowerCase() !== value.charAt(0));
+}
+
+// terms: [kind, convert form, edited form] (new) or [kind, name] (old replies). The convert form must appear in the
+// input and the edited form in the output, so the memory learns how a name was rendered, not just that it existed.
 function ceRemember(terms, input, output, options) {
     if (!options.autoMemory || !options.bookId || !Array.isArray(terms)) return;
-    for (var i = 0; i < terms.length && i < 8 && options.memoryRows.length < 600; i++) {
+    for (var t = 0, pairs = 0, people = 0; t < terms.length && t < 16; t++) {
+        if (Array.isArray(terms[t]) && terms[t][0] === 'address' && options.addressRows && pairs < 4) { ceRememberAddress(terms[t], output, options); pairs++; }
+        else if (Array.isArray(terms[t]) && terms[t][0] === 'person' && people < 4) { ceRememberPerson(terms[t], output, options); people++; }
+    }
+    for (var i = 0, names = 0; i < terms.length && names < 8 && options.memoryRows.length < 600; i++) {
         var term = terms[i];
-        if (!Array.isArray(term) || term.length !== 2) continue;
-        var kind = term[0], source = typeof term[1] === 'string' ? term[1].trim() : '';
-        if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(CE_MEMORY_TABLES, kind) || source.length < 2 || source.length > 80 || /[\n\r<>:=/;,!?]/.test(source)) continue;
-        if (source.split(/\s+/).length > 8 || /^(hắn|nàng|chàng|nó|ta|ngươi|tôi|bạn|một|nhưng|vậy|đây|kia)$/i.test(source)) continue;
-        if (kind !== 'term' && (source.charAt(0).toUpperCase() !== source.charAt(0) || source.charAt(0).toLowerCase() === source.charAt(0))) continue;
-        if (!ceHasTerm(input, source) || !ceHasTerm(output, source)) continue;
+        if (!Array.isArray(term) || term[0] === 'address' || term[0] === 'person' || (term.length !== 2 && term.length !== 3)) continue;
+        names++;
+        var kind = term[0];
+        if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(CE_MEMORY_TABLES, kind)) continue;
+        var source = typeof term[1] === 'string' ? term[1].trim() : '';
+        var target = term.length === 3 && typeof term[2] === 'string' ? term[2].trim() : source;
+        if (!ceTermOk(kind, source) || !ceTermOk(kind, target)) continue;
+        if (!ceHasTerm(input, source) || !ceHasTerm(output, target)) continue;
         var found = false;
         for (var j = 0; j < options.memoryRows.length; j++) if (options.memoryRows[j].source === source) { found = true; break; }
         if (found) continue;
         try {
             var table = CE_MEMORY_TABLES[kind];
             if (localDatabase.count(options.bookId, table) >= 200) continue;
-            if (localDatabase.get(options.bookId, table, source) !== null && localDatabase.get(options.bookId, table, source) !== undefined) continue;
-            if (localDatabase.upsert(options.bookId, table, source, source) !== false)
-                options.memoryRows.push({kind:kind,source:source,target:source});
+            var existing = localDatabase.get(options.bookId, table, source);
+            if (existing !== null && existing !== undefined) continue;
+            if (localDatabase.upsert(options.bookId, table, source, target) !== false)
+                options.memoryRows.push({kind:kind,source:source,target:target});
         } catch (e) { console.log('Không lưu được tên/thuật ngữ mới; kết quả biên tập vẫn được giữ.'); }
     }
 }
@@ -107,7 +171,121 @@ function ceImportMemory(bookId) {
     return {added:added, skipped:skipped};
 }
 
+// Gender and role of each character ("Lâm Thanh" -> "nữ, sư tỷ"), learned from the AI's replies as
+// ["person","Tên","nam|nữ","vai vế"] and sent only for characters in the chapter, at most 8, so pronouns (hắn/nàng)
+// and forms of address (huynh/tỷ) stop being guessed. Never overwrites a row the reader has written or edited.
+var CE_PEOPLE_TABLE = 'ce_people';
+function ceLoadPeople(bookId) {
+    var out = [];
+    if (!bookId) return out;
+    var rows; try { rows = localDatabase.list(bookId, CE_PEOPLE_TABLE, 0, 300) || []; } catch (e) { rows = []; }
+    for (var i = 0; i < rows.length; i++) {
+        var name = String(rows[i].key || '').trim(), value = String(rows[i].value || '').trim();
+        if (name && name.length <= 80 && value && value.length <= 60) out.push({name:name, value:value});
+    }
+    return out;
+}
+// A character is in the chapter when its edited name, or a remembered convert form of that name, occurs there.
+function ceNameInText(text, name, options) {
+    if (ceHasTerm(text, name)) return true;
+    var rows = options.memoryRows || [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].target === name && rows[i].source !== name && ceHasTerm(text, rows[i].source)) return true;
+    return false;
+}
+function cePeopleContext(text, options) {
+    if (!options.useMemory || !options.peopleRows || !options.peopleRows.length) return '';
+    var lines = [];
+    for (var i = 0; i < options.peopleRows.length && lines.length < 8; i++)
+        if (ceNameInText(text, options.peopleRows[i].name, options)) lines.push(options.peopleRows[i].name + ': ' + options.peopleRows[i].value);
+    return lines.length ? '\nNHÂN VẬT ĐÃ BIẾT (giới tính, vai vế; dùng để chọn đại từ và xưng hô, trừ khi chương cho thấy khác):\n' + lines.join('\n') : '';
+}
+function ceRememberPerson(term, output, options) {
+    if (term.length !== 4 || !options.peopleRows) return;
+    var name = typeof term[1] === 'string' ? term[1].trim() : '', gender = typeof term[2] === 'string' ? term[2].trim().toLowerCase() : '';
+    var role = typeof term[3] === 'string' ? term[3].trim() : '';
+    if (!ceTermOk('character', name) || !ceHasTerm(output, name)) return;
+    if (gender !== 'nam' && gender !== 'nữ') gender = '';
+    if (role.length > 40 || /[\n\r<>:=|{}]/.test(role)) role = '';
+    if (!gender && !role) return;
+    for (var j = 0; j < options.peopleRows.length; j++) if (options.peopleRows[j].name === name) return;
+    var value = gender && role ? gender + ', ' + role : gender || role;
+    try {
+        if (localDatabase.count(options.bookId, CE_PEOPLE_TABLE) >= 300) return;
+        var existing = localDatabase.get(options.bookId, CE_PEOPLE_TABLE, name);
+        if (existing !== null && existing !== undefined) return;
+        if (localDatabase.upsert(options.bookId, CE_PEOPLE_TABLE, name, value) !== false) options.peopleRows.push({name:name, value:value});
+    } catch (e) {}
+}
+
+// Name list pasted per book ("convert=chuẩn" or "convert=chuẩn=place", one per line or separated by ';') plus the
+// book's own vBook Names dictionary. Pasted rows are deliberate, so they overwrite memory; vBook names only fill gaps.
+var CE_NAME_KINDS = {character:'character', 'nhân vật':'character', nv:'character', place:'place', 'địa danh':'place',
+    'địa điểm':'place', dd:'place', term:'term', 'thuật ngữ':'term', tn:'term'};
+function ceParseNameList(raw) {
+    var out = [], parts = String(raw || '').split(/[\n;]+/);
+    for (var i = 0; i < parts.length; i++) {
+        var line = parts[i].trim();
+        if (!line || line.charAt(0) === '#' || line.indexOf('//') === 0) continue;
+        var bits = line.split(/\s*(?:=>|→|=)\s*/);
+        if (bits.length < 2 || bits.length > 3) { out.push(null); continue; }
+        var kind = bits.length === 3 ? CE_NAME_KINDS[bits[2].trim().toLowerCase()] : 'character';
+        out.push(kind ? {kind:kind, source:bits[0].trim(), target:bits[1].trim()} : null);
+    }
+    return out;
+}
+function ceMemoryHas(bookId, source) {
+    for (var kind in CE_MEMORY_TABLES) {
+        if (!Object.prototype.hasOwnProperty.call(CE_MEMORY_TABLES, kind)) continue;
+        var v = localDatabase.get(bookId, CE_MEMORY_TABLES[kind], source);
+        if (v !== null && v !== undefined && String(v) !== '') return true;
+    }
+    return false;
+}
+function ceImportNameList(bookId, raw, appNames) {
+    var r = {added:0, updated:0, same:0, skipped:0, app:0};
+    if (!bookId) return r;
+    var rows = ceParseNameList(raw);
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row || !ceTermOk('term', row.source) || !ceTermOk(row.kind, row.target)) { r.skipped++; continue; }
+        try {
+            var table = CE_MEMORY_TABLES[row.kind], old = localDatabase.get(bookId, table, row.source);
+            if (old !== null && old !== undefined && String(old) === row.target) { r.same++; continue; }
+            if (localDatabase.upsert(bookId, table, row.source, row.target) === false) { r.skipped++; continue; }
+            if (old !== null && old !== undefined && String(old) !== '') r.updated++; else r.added++;
+        } catch (e) { r.skipped++; }
+    }
+    if (typeof appNames === 'string') { try { appNames = JSON.parse(appNames); } catch (e2) { appNames = null; } }
+    if (appNames && typeof appNames === 'object') {
+        for (var word in appNames) {
+            if (!Object.prototype.hasOwnProperty.call(appNames, word)) continue;
+            var source = String(word).trim(), target = String(appNames[word] === null || appNames[word] === undefined ? '' : appNames[word]).trim();
+            if (/[㐀-鿿]/.test(source + target) || !ceTermOk('term', source) || !ceTermOk('character', target)) continue;
+            try {
+                if (ceMemoryHas(bookId, source)) continue;
+                if (localDatabase.upsert(bookId, CE_MEMORY_TABLES.character, source, target) !== false) r.app++;
+            } catch (e3) {}
+        }
+    }
+    return r;
+}
+
+// Per-book additions that the cache signature sees only when set, so books without them keep every saved chapter:
+// a short style sample to imitate, and edit_titles (the chapter title goes to the AI with the chapter).
+var CE_SAMPLE_MAX = 1500;
+function ceBookExtras(options, id) {
+    options.peopleRows = options.useMemory ? ceLoadPeople(id) : [];
+    options.editTitles = ceConfig('edit_titles', 'false') === 'true';
+    var extra = '', sample = ceConfig(id ? 'style_sample_' + id : 'style_sample', '').trim();
+    if (sample) extra += 'VĂN MẪU CỦA TRUYỆN (bắt chước giọng văn, nhịp câu, cách xưng hô và dùng từ; không chép câu chữ hay nội dung của mẫu):\n' + sample.slice(0, CE_SAMPLE_MAX) + '\n';
+    if (options.editTitles) extra += 'Dòng đầu là tiêu đề chương: biên tập cả tiêu đề cho tự nhiên, giữ nguyên số chương và dạng "Chương N: …".\n';
+    if (!extra) return;
+    var at = options.prompt.lastIndexOf(CE_JSON_CONTRACT);
+    options.prompt = at < 0 ? options.prompt + '\n' + extra.trim() : options.prompt.slice(0, at) + extra + options.prompt.slice(at);
+}
+
 var CE_VERSION = 'whole-1';
+var CE_EDITOR_VERSION = '1.6.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -169,7 +347,8 @@ function ceProviderContext(modelId) {
         url: ceNormalizeUrl(ceConfig('local_base_url', '')),
         remote: ceConfig('local_model', '').trim(),
         key: key, thinking: false, maxTokens: 0,
-        jsonMode: ceConfig('local_json_mode', 'false') === 'true', timeout: ceRequestTimeout()
+        jsonMode: ceConfig('local_json_mode', 'false') === 'true' && ceConfig('plain_output', 'true') !== 'true',
+        plain: ceConfig('plain_output', 'true') === 'true', timeout: ceRequestTimeout()
     };
 }
 
@@ -202,7 +381,9 @@ function ceSettings(model, style) {
         useMemory:ceConfig('use_memory','true') === 'true', autoMemory:ceConfig('auto_memory','true') === 'true' };
     options.autoMemory = options.autoMemory && options.useMemory;
     options.memoryRows = options.useMemory ? ceLoadMemory(id) : [];
+    options.addressRows = options.useMemory ? ceLoadAddress(id) : [];
     options.prompt = cePrompt(options);
+    ceBookExtras(options, id);
     options.providerCtx = ceProviderContext(model);
     options.autoSplit = ceConfig('auto_split', 'true') === 'true';
     // Cache keys on the upstream model id so changing local_model re-edits instead of serving a stale result.
@@ -210,6 +391,7 @@ function ceSettings(model, style) {
     // Learning new names must not invalidate saved chapters on every read.
     options.signature = JSON.stringify([CE_VERSION, sigModel, options.prompt, options.useMemory,
         ceConfig(id ? 'memory_revision_' + id : 'memory_revision', ceConfig('memory_revision','1'))]);
+    if (ceTemperature() !== 0.2) options.signature = JSON.stringify([options.signature, 'temperature', ceTemperature()]);
     return options;
 }
 
@@ -242,15 +424,55 @@ function ceKey(text, signature) {
     return a.toString(16) + '-' + b.toString(16);
 }
 
+// Fingerprint of (signature, chapter) for cache rows: ceKey's two 32-bit hashes plus two more, i.e. 128 bits, and the
+// row also keeps the input length. Lets a row prove it belongs to this chapter and prompt without storing either.
+function ceRowHash(text, signature) {
+    var input = signature + '\n' + text, c = 0, d = 0;
+    for (var i = 0; i < input.length; i++) {
+        var code = input.charCodeAt(i);
+        c = (code + (c << 6) + (c << 16) - c) >>> 0;   // sdbm
+        d = (d * 31 + code) >>> 0;                      // Java String.hashCode
+    }
+    return ceKey(text, signature) + '-' + c.toString(16) + '-' + d.toString(16);
+}
+
+// Compact cache row (v2): no copy of the source chapter or the full prompt, only their fingerprint and the edit.
+function ceCacheRow(text, options, edited) {
+    return JSON.stringify({v:2, h:ceRowHash(text, options.signature), n:text.length, text:edited});
+}
+
 function ceCached(text, options) {
     if (!options.bookId) return null;
-    var raw = localDatabase.get(options.bookId, CE_TABLE, ceKey(text, options.signature));
+    var key = ceKey(text, options.signature), raw = localDatabase.get(options.bookId, CE_TABLE, key);
     if (!raw) return null;
     try {
         var row = JSON.parse(raw);
-        // Hash collisions cannot return another paragraph or another prompt's result.
-        return row.source === text && row.signature === options.signature && typeof row.text === 'string' && row.text.trim() ? row.text : null;
+        if (!row || typeof row.text !== 'string' || !row.text.trim()) return null;
+        if (row.v === 2) return row.h === ceRowHash(text, options.signature) && row.n === text.length ? row.text : null;
+        // Older rows stored the whole source and prompt; exact match guards against hash collisions.
+        if (row.source !== text || row.signature !== options.signature) return null;
+        // Shrink the old row in place on first use; the result itself is unchanged.
+        try { localDatabase.upsert(options.bookId, CE_TABLE, key, ceCacheRow(text, options, row.text)); } catch (e) {}
+        return row.text;
     } catch (e) { return null; }
+}
+
+// Remove every saved edit of one book, row by row with the same (bookId, table, key) shape as get/upsert. The host's
+// bulk clear is deliberately not used: its argument order is undocumented and a wrong guess could wipe the names memory.
+// Without delete, each row is blanked so it is never served again and takes almost no space.
+function ceClearCache(bookId) {
+    if (!bookId) return {removed:0, mode:'none'};
+    var rows = [], page, offset = 0;
+    do { page = localDatabase.list(bookId, CE_TABLE, offset, 500) || []; rows = rows.concat(page); offset += page.length; } while (page.length === 500);
+    var removed = 0, mode = typeof localDatabase['delete'] === 'function' ? 'delete' : 'blank';
+    for (var i = 0; i < rows.length; i++) {
+        if (!rows[i].value) continue;
+        try {
+            var ok = mode === 'delete' ? localDatabase['delete'](bookId, CE_TABLE, rows[i].key) : localDatabase.upsert(bookId, CE_TABLE, rows[i].key, '');
+            if (ok !== false) removed++;
+        } catch (e2) {}
+    }
+    return {removed:removed, mode:mode};
 }
 
 function ceDefaultSystemPrompt() {
@@ -293,7 +515,7 @@ function ceProviderRequest(prompt, text, ctx) {
     if (!ctx.url) throw ceError('Chưa cấu hình endpoint cho ' + ctx.name + ' trong cài đặt extension.', true);
     if (!ctx.key) throw ceError('Chưa nhập API key ' + ctx.name + ' trong cài đặt extension.', true);
     if (!ctx.remote) throw ceError('Chưa nhập ID model cho ' + ctx.name + ' trong cài đặt extension.', true);
-    var payload = {model:ctx.remote, temperature:0.2, stream:false,
+    var payload = {model:ctx.remote, temperature:ceTemperature(), stream:false,
         messages:[{role:'system',content:prompt},{role:'user',content:text}]};
     if (ctx.jsonMode) payload.response_format = {type:'json_object'};
     if (ctx.maxTokens) payload.max_tokens = ctx.maxTokens;
@@ -336,16 +558,80 @@ function ceProviderRequest(prompt, text, ctx) {
         if (!data || typeof data.text !== 'string' || !data.text.trim()) throw ceError(ctx.name + ' không trả toàn văn trong trường text; chưa lưu chương.', true);
         edited = data.text; terms = data.terms;
     } else {
-        // JSON mode off (e.g. local llama.cpp): accept {"text":…} if the model still sent it, else use the raw reply as the chapter.
-        try { var maybe = JSON.parse(content); if (maybe && typeof maybe.text === 'string') { content = maybe.text; terms = maybe.terms; } } catch (e4) {}
-        if (!content.trim()) throw ceError(ctx.name + ' trả kết quả rỗng; chưa lưu chương.', true);
-        edited = content;
+        var parsed = ceParsePlain(content, ctx.name);
+        edited = parsed.text; terms = parsed.terms;
     }
     edited = edited.replace(/\r\n?/g, '\n').trim();
     // Reject obvious summaries, without imposing paragraph counts or claiming semantic verification.
-    if (text.length >= 1000 && edited.length < text.length * 0.2)
-        throw ceError('Kết quả ' + ctx.name + ' ngắn bất thường, có thể đã tóm tắt hoặc thiếu nội dung; chưa lưu chương.', true);
+    ceCheckOutput(text, edited, ctx.name);
     return {text:edited,terms:terms};
+}
+
+// Plain reply: the chapter, then optionally a line @@TERMS@@ followed by a JSON array of learned names.
+// A {"text":…} envelope is still accepted (models trained on the old contract, local servers, connection test); a JSON
+// object without a usable text field is an error, never a chapter.
+var CE_TERMS_MARK = '@@TERMS@@';
+function ceParsePlain(content, name) {
+    var body = String(content || '').replace(/\r\n?/g, '\n').trim(), terms;
+    var fence = /^```[a-z]*\n([\s\S]*?)\n```$/i.exec(body);
+    if (fence) body = fence[1].trim();
+    if (body.charAt(0) === String.fromCharCode(123)) {
+        var data = null;
+        try { data = JSON.parse(body); } catch (e) { data = null; }
+        if (data && typeof data === 'object') {
+            if (typeof data.text !== 'string' || !data.text.trim()) throw ceError(name + ' không trả toàn văn trong trường text; chưa lưu chương.', true);
+            return {text:data.text, terms:data.terms};
+        }
+    }
+    var mark = body.lastIndexOf(CE_TERMS_MARK);
+    if (mark >= 0) {
+        var tail = body.substring(mark + CE_TERMS_MARK.length).trim();
+        body = body.substring(0, mark).trim();
+        try { var list = JSON.parse(tail.replace(/^```[a-z]*\s*|\s*```$/gi, '')); if (Array.isArray(list)) terms = list; } catch (e2) {}
+    }
+    if (!body) throw ceError(name + ' trả kết quả rỗng; chưa lưu chương.', true);
+    return {text:body, terms:terms};
+}
+
+// Reject replies that are clearly not a faithful Vietnamese edit, without claiming semantic verification:
+// summaries, runaway length or repeated lines (generation loops), leftover Chinese, or text that lost Vietnamese diacritics.
+function ceCheckOutput(text, edited, name) {
+    function bad(why) { return ceError('Kết quả ' + name + ' ' + why + '; chưa lưu chương.', true); }
+    if (text.length >= 1000 && edited.length < text.length * 0.2) throw bad('ngắn bất thường, có thể đã tóm tắt hoặc thiếu nội dung');
+    if (text.length >= 500 && edited.length > text.length * 3) throw bad('dài bất thường, có thể bị lặp vòng');
+    var seen = {}, lines = edited.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (line.length < 20) continue;
+        seen[line] = (seen[line] || 0) + 1;
+        if (seen[line] === 5 && ceCountTerm(text, line, 3) < 3) throw bad('lặp lại một câu nhiều lần');
+    }
+    var hanOut = (edited.match(/[㐀-鿿]/g) || []).length, hanIn = (text.match(/[㐀-鿿]/g) || []).length;
+    if (hanOut > Math.max(10, edited.length * 0.02) && hanOut > hanIn * 2) throw bad('còn nhiều chữ Hán chưa chuyển');
+    function marked(s) {
+        var letters = (s.match(/[A-Za-zÀ-ỹđĐ]/g) || []).length;
+        return letters ? (s.match(/[À-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ]/g) || []).length / letters : 0;
+    }
+    if (edited.length >= 300 && marked(text) >= 0.1 && marked(edited) < 0.03) throw bad('không còn là tiếng Việt có dấu');
+}
+
+// Short before/after pairs help small models (Groq, Cloudflare, local) see what "edit QT" means. Sent outside the cache
+// signature, like the memory list, so switching it never re-bills chapters already edited.
+var CE_FEW_SHOT = '\nVÍ DỤ CÁCH SỬA (chỉ minh họa, không đưa vào kết quả):\n' +
+    'Convert: Hắn đem kiếm thu hồi, xoay người hướng sơn môn đi đến.\nBiên tập: Hắn thu kiếm lại, xoay người đi về phía sơn môn.\n' +
+    'Convert: Ngươi cái này tiểu tử, thật sự là không biết trời cao đất dày!\nBiên tập: Thằng nhóc nhà ngươi đúng là không biết trời cao đất dày!\n' +
+    'Convert: Nàng nhẹ nhàng gật gật đầu, trong mắt hiện lên một tia kinh hỉ.\nBiên tập: Nàng khẽ gật đầu, trong mắt thoáng hiện vẻ mừng rỡ.';
+var CE_SMALL_MODEL_PROVIDERS = {groq:true, cloudflare:true, custom:true, lan:true, local:true};
+function ceFewShot(provider) {
+    return ceConfig('few_shot', 'true') === 'true' && CE_SMALL_MODEL_PROVIDERS[provider] === true ? CE_FEW_SHOT : '';
+}
+
+// Sampling temperature: 0–2, default 0.2 (faithful edits). Only a non-default value enters the cache signature.
+function ceTemperature() {
+    var raw = ceConfig('temperature', '').trim();
+    if (!/^\d+(?:\.\d+)?$/.test(raw)) return 0.2;
+    var t = parseFloat(raw);
+    return t >= 0 && t <= 2 ? t : 0.2;
 }
 
 // Cut text into two balanced halves at the paragraph (blank-line) boundary nearest the midpoint, else at a line break.
@@ -369,10 +655,32 @@ function ceSplitText(text) {
     return at('\n\n') || at('\n') || null;
 }
 
-function ceChapterRequest(text, options) {
-    var prompt = options.prompt + ceMemoryContext(text, options);
-    if (options.autoMemory) prompt += '\nThêm "terms":[["loại","tên nguyên dạng"],...] tối đa 8; loại character, place hoặc term. Chỉ tên rõ ràng có nguyên dạng ở cả đầu vào và đầu ra; không đại từ/suy đoán. Không có: [].';
+// The prompt actually sent. options.prompt (and so the cache signature) keeps the JSON contract text byte-identical to
+// earlier releases; in plain mode only the transmitted copy swaps that sentence for the plain-text contract.
+var CE_JSON_CONTRACT = 'Trả JSON duy nhất {"text":"toàn bộ chương đã biên tập"}; text được xuống dòng tự do, không đánh ID, không HTML/Markdown/giải thích.';
+var CE_PLAIN_CONTRACT = 'Chỉ trả toàn văn chương đã biên tập, xuống dòng tự do; không lời dẫn, không tiêu đề phụ, không đánh ID, không HTML/Markdown/giải thích.';
+var CE_ADDRESS_HINT = ' Có thể thêm tối đa 4 mục ["address","người nói","người nghe","cách xưng – gọi"] cho cặp nhân vật nói chuyện trực tiếp trong chương, vd ["address","Lâm Động","Tiêu Viêm","ta – ngươi"]; tên viết như trong bản biên tập.';
+var CE_PEOPLE_HINT = ' Có thể thêm tối đa 4 mục ["person","Tên","nam|nữ","vai vế ngắn"] cho nhân vật mà chương cho biết rõ giới tính hoặc vai vế, vd ["person","Lâm Thanh","nữ","sư tỷ của Tiêu Viêm"]; không rõ thì bỏ trống, không đoán.';
+function ceSendPrompt(options, ctx) {
+    var prompt = options.prompt;
+    if (ctx.plain) prompt = prompt.replace(CE_JSON_CONTRACT, CE_PLAIN_CONTRACT);
+    if (options.autoMemory) prompt += ceSendTermsHint(ctx) + CE_ADDRESS_HINT + CE_PEOPLE_HINT;
+    return prompt;
+}
+function ceSendTermsHint(ctx) {
+    var prompt = '';
+    prompt += ctx.plain
+        ? '\nSau toàn văn, thêm một dòng ' + CE_TERMS_MARK + ' rồi mảng JSON [["loại","dạng trong bản convert","dạng đã dùng trong bản biên tập"],...] tối đa 8; loại character, place hoặc term. Chỉ tên riêng/thuật ngữ rõ ràng, dạng convert có trong đầu vào và dạng đã dùng có trong đầu ra; không đại từ/suy đoán. Không có: [].'
+        : '\nThêm "terms":[["loại","dạng trong bản convert","dạng đã dùng trong bản biên tập"],...] tối đa 8; loại character, place hoặc term. Chỉ tên riêng/thuật ngữ rõ ràng, dạng convert có trong đầu vào và dạng đã dùng có trong đầu ra; không đại từ/suy đoán. Không có: [].';
+    return prompt;
+}
+
+function ceChapterRequest(text, options, context) {
     var primary = options.providerCtx;
+    // Fixed parts first, per-chapter memory and context last: llama.cpp/LM Studio reuse the KV cache of an identical
+    // prompt prefix, so the unchanging instructions are not re-processed for every chapter.
+    var prompt = ceSendPrompt(options, primary) + ceFewShot(primary.provider) + ceMemoryContext(text, options);
+    if (context) prompt += '\nNGỮ CẢNH NGAY TRƯỚC (đã biên tập, chỉ để giữ mạch tên/xưng hô; KHÔNG biên tập lại, KHÔNG đưa vào kết quả):\n' + context;
     // Local servers can hiccup under load; retry the same source a few times. There is no cloud fallback in this build.
     var attempts = 3, lastErr;
     for (var i = 0; i < attempts; i++) {
@@ -391,7 +699,7 @@ function ceChapterRequest(text, options) {
         var halves = ceSplitText(text);
         if (halves) {
             console.log('Chương dài quá một lượt của model; tự chia đôi rồi biên tập từng nửa.');
-            var first = ceChapterRequest(halves[0], options), second = ceChapterRequest(halves[1], options);
+            var first = ceChapterRequest(halves[0], options, context), second = ceChapterRequest(halves[1], options, first.text.slice(-600));
             var terms = [];
             if (Array.isArray(first.terms)) terms = terms.concat(first.terms);
             if (Array.isArray(second.terms)) terms = terms.concat(second.terms);
@@ -413,9 +721,18 @@ function ceAcquire(options, text) {
     return token;
 }
 
+// Chapter title lines kept out of the AI call: "Chương 12", "Chương mười hai", "Đệ nhất bách chương", "第12章",
+// "Phiên ngoại 3". Capped at 120 characters so an ordinary opening sentence is never mistaken for a title.
+var CE_NUMBER_WORDS = '(?:một|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín|mười|mươi|mốt|trăm|nghìn|ngàn|linh|lẻ)';
+var CE_HEADING = new RegExp('^(?:' +
+    '(?:chương|chapter|hồi|quyển|tập|tiết)\\s+(?:\\d+|[IVXLCDM]+|' + CE_NUMBER_WORDS + '(?:\\s+' + CE_NUMBER_WORDS + ')*)(?:\\s|[:.：–—-]|$)' +
+    '|đệ\\s+[^\\s:：]+(?:\\s+[^\\s:：]+){0,3}\\s+(?:chương|hồi|tiết|quyển)(?:\\s|[:.：–—-]|$)' +
+    '|第[0-9零〇一二三四五六七八九十百千两]+[章回节卷](?:\\s|[:.：–—-]|$)' +
+    '|(?:phiên ngoại|ngoại truyện|tiết tử|vĩ thanh)(?:\\s*\\d+)?(?:\\s*[:.：–—-]|$)' +
+    ')', 'i');
 function ceChapterHeading(text) {
     var line = String(text || '').split('\n')[0].trim();
-    return /^(?:chương|chapter|hồi|quyển)\s+(?:\d+|[IVXLCDM]+)(?:\s|[:.：–—-]|$)/i.test(line) ? line : '';
+    return line.length <= 120 && CE_HEADING.test(line) ? line : '';
 }
 function ceKeepHeading(source, edited) {
     var heading = ceChapterHeading(source);
@@ -429,29 +746,119 @@ function ceEdit(value, options, force) {
     var text = cePlainText(value);
     if (!text) return '';
     var cached = ceCached(text, options);
-    if (!force && cached !== null) return ceKeepHeading(text, cached);
+    if (!force && cached !== null) return ceTts(ceTitleHeading(text, cached, options));
     var token = ceAcquire(options, text);
     try {
         cached = ceCached(text, options);
-        if (!force && cached !== null) return ceKeepHeading(text, cached);
-        console.log('Local Editor 1.0.2: server ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
+        if (!force && cached !== null) return ceTts(ceTitleHeading(text, cached, options));
+        console.log('Local Editor ' + CE_EDITOR_VERSION + ': server ' + options.providerCtx.label + ' [' + (options.providerCtx.remote || '—') + ']; gửi nguyên chương ' + text.length + ' ký tự trong 1 lượt.');
         var heading = ceChapterHeading(text);
         var body = heading ? text.slice(text.indexOf("\n") < 0 ? text.length : text.indexOf("\n") + 1).trim() : text;
         if (!body) return text;
-        var result = ceChapterRequest(body, options);
-        result.text = ceKeepHeading(text, result.text);
+        if (options.editTitles) body = text;
+        var number = ceHeadingNumber(heading);
+        var result = ceChapterRequest(body, options, ceChapterContext(options, number));
+        result.text = ceTitleHeading(text, ceNormalizeNames(body, result.text, options), options);
         if (options.bookId) {
-            var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature),
-                JSON.stringify({source:text,signature:options.signature,text:result.text}));
+            var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature), ceCacheRow(text, options, result.text));
             if (saved === false) throw new Error('Không lưu được bộ nhớ nguyên chương trên máy.');
         }
         ceRemember(result.terms, text, result.text, options);
-        return result.text;
+        ceStoreTail(options, number, result.text);
+        return ceTts(result.text);
     } finally {
         if (token !== null && __(['HaoDH_AI_unlock', token]) !== true) throw new Error('Không giải phóng được khóa biên tập chương.');
     }
 }
 
+
+// With edit_titles on, the AI's first line replaces the source title only when it is still a chapter title with the same
+// Arabic chapter number; anything else keeps the source title, exactly as with the option off.
+function ceTitleHeading(source, edited, options) {
+    if (options.editTitles) {
+        var src = ceChapterHeading(source), mine = ceChapterHeading(edited), n = ceHeadingNumber(src);
+        if (src && mine && n !== null && ceHeadingNumber(mine) === n) return String(edited).trim();
+    }
+    return ceKeepHeading(source, edited);
+}
+
+// Table of contents (source tableOfContent): remembered character/place names are swapped in, whole words only, with no
+// AI call and nothing stored. Off with toc_names=false.
+function ceTocNames(text, options) {
+    if (!text || !options.useMemory || ceConfig('toc_names', 'true') !== 'true') return text;
+    return ceApplyNames(text, text, options.memoryRows);
+}
+
+// "Chương 12: …" -> 12. Only Arabic numbers: they are what lets chapter n find chapter n-1's tail safely.
+function ceHeadingNumber(heading) {
+    var m = /^(?:chương|chapter|hồi|tiết)\s+(\d{1,6})(?:\s|[:.：–—-]|$)/i.exec(String(heading || '')) || /^第(\d{1,6})[章回节]/.exec(String(heading || ''));
+    return m ? Number(m[1]) : null;
+}
+
+// Continuity across chapters: the last ~600 edited characters of chapter n-1 go with chapter n as read-only context, so
+// names, pronouns and tone carry over. Kept in 64 rotating slots per book; the slot records its chapter number and is
+// used only for exactly n-1. Not part of the cache signature. Off with chapter_context=false.
+var CE_TAIL_SIZE = 600;
+function ceChapterContext(options, number) {
+    if (!options.bookId || number === null || number < 2 || ceConfig('chapter_context', 'true') !== 'true') return '';
+    try {
+        var row = JSON.parse(localDatabase.get(options.bookId, 'ce_runtime', 'tail_' + ((number - 1) % 64)) || 'null');
+        return row && row.n === number - 1 && typeof row.tail === 'string' ? row.tail : '';
+    } catch (e) { return ''; }
+}
+function ceStoreTail(options, number, edited) {
+    if (!options.bookId || number === null) return;
+    var tail = String(edited).slice(-CE_TAIL_SIZE), cut = tail.indexOf('\n');
+    if (cut > 0 && cut < CE_TAIL_SIZE / 2) tail = tail.slice(cut + 1);
+    try { localDatabase.upsert(options.bookId, 'ce_runtime', 'tail_' + (number % 64), JSON.stringify({n:number, tail:tail})); } catch (e) {}
+}
+
+// After the AI pass, any remembered character/place name still written in its convert form is replaced by the chosen form,
+// whole words only. Skipped when the chosen form contains the convert form ("Vân" -> "Vân Nhi"), which would double up.
+function ceNormalizeNames(input, output, options) {
+    if (!options.useMemory || ceConfig('normalize_names', 'true') !== 'true') return output;
+    return ceApplyNames(input, output, options.memoryRows);
+}
+function ceApplyNames(input, output, memoryRows) {
+    var rows = memoryRows.slice().sort(function (a, b) { return b.source.length - a.source.length; });
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (row.kind === 'term' || row.source === row.target || ceHasTerm(row.target, row.source)) continue;
+        if (!ceHasTerm(input, row.source) || !ceHasTerm(output, row.source)) continue;
+        output = ceReplaceTerm(output, row.source, row.target);
+    }
+    return output;
+}
+function ceReplaceTerm(text, term, replacement) {
+    function word(c) { return !!c && (c.toUpperCase() !== c.toLowerCase() || /[0-9]/.test(c)); }
+    var out = '', from = 0, at = text.indexOf(term);
+    while (at >= 0) {
+        if (!word(text.charAt(at - 1)) && !word(text.charAt(at + term.length))) { out += text.substring(from, at) + replacement; from = at + term.length; }
+        at = text.indexOf(term, at + term.length);
+    }
+    return out + text.substring(from);
+}
+
+// Listening mode (tts_friendly, off by default; only for listening with TTS): deterministic clean-up applied when the chapter is shown, never stored,
+// so toggling it needs no new AI call. Collapses runs of punctuation, drops decorative divider lines and emoji, turns
+// Chinese punctuation/brackets into Vietnamese ones and spells out a few symbols a Vietnamese voice reads badly.
+var CE_ROMAN = {I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10,XI:11,XII:12,XIII:13,XIV:14,XV:15,XVI:16,XVII:17,XVIII:18,XIX:19,XX:20};
+function ceTts(text) {
+    if (ceConfig('tts_friendly', 'false') !== 'true' || !text) return text;
+    var t = String(text);
+    var map = {'，':', ','。':'. ','！':'! ','？':'? ','：':': ','；':'; ','（':' (','）':') ','、':', ','「':'“','」':'”','『':'“','』':'”','【':'[','】':']','〖':'[','〗':']','〔':'(','〕':')','～':'~'};
+    t = t.replace(/[，。！？：；（）、「」『』【】〖〗〔〕～]/g, function (c) { return map[c]; });
+    t = t.replace(/[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF]\uFE0F?|\uFE0F/g, '');
+    t = t.replace(/^[ \t]*[-=*~_#+.·•—–]{3,}[ \t]*$/gm, '');
+    t = t.replace(/(?:\.{3,}|…)(?:\s*(?:\.{2,}|…))+/g, '…').replace(/\.{4,}/g, '…');
+    t = t.replace(/[ \t]+([,.!?;:])/g, '$1');
+    t = t.replace(/!(?:[ \t]*!)+/g, '!').replace(/\?(?:[ \t]*\?)+/g, '?').replace(/(?:\?!|!\?){2,}/g, '?!');
+    t = t.replace(/(\d)\s*%/g, '$1 phần trăm').replace(/(\d)\s*~\s*(\d)/g, '$1 đến $2').replace(/\s&\s/g, ' và ');
+    t = t.replace(/(\d)\s*(km|kg|cm|mm)\b/g, function (_, d, u) { return d + ' ' + {km:'ki-lô-mét',kg:'ki-lô-gam',cm:'xen-ti-mét',mm:'mi-li-mét'}[u]; });
+    t = t.replace(/\b(tầng|cấp|thứ|quyển|tập|phần|hồi|kỳ|giai đoạn)\s+(X{0,1}(?:IX|IV|V?I{0,3}))\b/gi, function (m, word, roman) {
+        var n = CE_ROMAN[roman.toUpperCase()]; return n && roman === roman.toUpperCase() ? word + ' ' + n : m; });
+    return t.replace(/[ \t]+\n/g, '\n').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 // Native menu commands never store provider error bodies, keys or chapter text in diagnostics.
 function ceNativeMenuSupported() { return /^[0-9]+$/.test(ceConfig('__native_ai_controls_version','')) && Number(ceConfig('__native_ai_controls_version','')) >= 7; }
