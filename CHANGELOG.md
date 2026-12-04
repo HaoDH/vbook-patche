@@ -1,3 +1,9 @@
+## [1.11.0](https://github.com/HaoDH/vbook-patche/compare/v1.10.2...v1.11.0) (2026-12-04)
+
+### ✨ New Features
+
+* preload TTS segments and prepare next chapter earlier ([f95ee59](https://github.com/HaoDH/vbook-patche/commit/f95ee597a08d30b239d64ddf3469a4ae01030bf3))
+
 ## [1.10.2](https://github.com/HaoDH/vbook-patche/compare/v1.10.1...v1.10.2) (2026-12-04)
 
 ### 🐛 Bug Fixes
