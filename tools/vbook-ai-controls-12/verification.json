@@ -1,8 +1,8 @@
 {
-  "version": "1.3.3-ai.12",
+  "version": "1.3.3-ai.12.1",
   "versionCode": 35,
   "abi": "arm64-v8a",
-  "sha256": "f0a9c99ee876cf913661b0c903e9da44aed74e8987a8895bf8752b72818f712f",
+  "sha256": "9bd5ebd0b15b80f7c770faa78bffd64665fe7f487e4c72ff264f8b81a5c5fa94",
   "bytes": 29219846,
   "changedEntries": [
     "classes.dex",
@@ -11,7 +11,7 @@
   "verifiedClasses": 16908,
   "testEngineExcluded": true,
   "signature": "v2/v3 and zipalign verified separately; existing HaoDH certificate",
-  "runtime": "TTS heading regression and all AI12 host groups passed; 7694 native references and 24 reflection ABI contracts checked. Final APK not device-tested; no storage rewrite.",
+  "runtime": "TTS heading regression and all AI12 host groups passed; 7695 native references and 31 reflection ABI contracts checked. Installed over AI12 with existing signing key; device Explore validation pending. No storage rewrite.",
   "knownLimitations": [
     "Other books/devices and provider failures need broader runtime coverage",
     "Full paraphrase may still use approximate position mapping",

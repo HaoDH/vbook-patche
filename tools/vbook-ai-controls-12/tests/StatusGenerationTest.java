@@ -1,7 +1,7 @@
 import haodh.NativeAiQueue;import java.lang.reflect.*;import java.lang.ref.WeakReference;import java.util.concurrent.ExecutorService;
 public class StatusGenerationTest {
  public static class State {public Object getValue(){return "same";}}
- public static class Reader {public State T=new State(),U=new State();}
+ public static class Reader {public State S=new State(),T=new State();}
  static Field field(String n)throws Exception{Field f=NativeAiQueue.class.getDeclaredField(n);f.setAccessible(true);return f;}
  static int n;static void check(boolean v){n++;if(!v)throw new AssertionError("check "+n);}
  public static void main(String[] args)throws Exception{

@@ -31,3 +31,5 @@ group('ui',[j/'QueueUi.java',t/'haodh/NativeAiQueue.java',t/'haodh/NativeAiActio
 group('core',[j/'NativeAiQueue.java',j/'QueueUi.java',j/'NativeAiActions.java',j/'NativeAiStorage.java',j/'NativeAiForeground.java',j/'ReaderReady.java',j/'SavedReader.java',t/'ylc.java',t/'q1j.java',t/'d8j.java',t/'NativeGetterTest.java',t/'ldi.java',t/'TitleRefreshTest.java',t/'ReaderReadyTest.java',S.parent/'vbook-ai-controls-3/java/haodh/BoundedAiQueue.java',*common,*list((t/'cursor').rglob('*.java')),t/'StatusGenerationTest.java',t/'NativeActionTest.java',t/'ForegroundDecisionTest.java',t/'ForegroundScopeTest.java',t/'NativeLoadedStartupTest.java',t/'GateFixtureTest.java',t/'gate-fixtures/td0.java',t/'gate-fixtures/oxi.java'],['CursorTest','StatusGenerationTest','GateFixtureTest','haodh.NativeActionTest','haodh.ForegroundDecisionTest','haodh.ForegroundScopeTest','haodh.NativeLoadedStartupTest','ReaderReadyTest','NativeGetterTest','TitleRefreshTest'])
 group('storage',[j/'NativeAiStorage.java',j/'BoundedAiQueue.java',*list((t/'storage').glob('*.java'))],['StorageTest'])
 print('All AI12 host check groups passed')
+
+run(sys.executable,S/'tests/explore-regression.py')

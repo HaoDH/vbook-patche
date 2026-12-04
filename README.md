@@ -1,3 +1,5 @@
+Bản sửa Khám phá: [vBook1.3.3 AI12.1 ARM64](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.3-ai.12.1), Morphe1.10.1.
+
 Bản mới: [vBook 1.3.3 AI12 ARM64](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.3-ai.12) — giữ hàng đợi AI, bản dịch đã lưu và sửa TTS lặp tiêu đề. Morphe thêm hỗ trợ1.3.3 trong1.10.0.
 
 Bản sửa TTS: [vBook 1.3.2 AI11.1 ARM64](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.2-ai.11.1) — tránh đọc lặp tiêu đề khi mở bản dịch đã lưu.

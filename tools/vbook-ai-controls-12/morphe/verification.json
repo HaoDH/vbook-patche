@@ -1,6 +1,6 @@
 {
-  "version": "1.10.0",
-  "sha256": "39596e316f7c69712a34473c92a44c622528964cd193b54a784c6930023fb2ab",
+  "version": "1.10.1",
+  "sha256": "cd1e387074063f2b5e75df4ed1fd74c5381888a02457a4b294fbee7fcd2a87c2",
   "patchCount": 5,
   "newTarget": "vBook 1.3.3 ARM64 (35)",
   "replacedMethods": 18,
@@ -9,5 +9,7 @@
   "identicalHelperClasses": 54,
   "resourcesPreserved": true,
   "metadataGuards": "wrong package/version/code and changed method rejected",
-  "deviceFinalTested": false
+  "deviceFinalTested": false,
+  "deviceInstalled": true,
+  "deviceExploreTest": "pending screen unlock"
 }

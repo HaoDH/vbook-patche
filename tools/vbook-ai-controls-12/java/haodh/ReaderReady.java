@@ -4,7 +4,7 @@ public final class ReaderReady {
  public static void publish(Object reader,int index){
   try {
    if(index!=(Integer)NativeAiQueue.field(reader,"t1") || !(Boolean)NativeAiQueue.field(reader,"p1"))return;
-   String engine=String.valueOf(NativeAiQueue.call(NativeAiQueue.field(reader,"X"),"getValue"));
+   String engine=String.valueOf(NativeAiQueue.call(NativeAiQueue.field(reader,"W"),"getValue"));
    if(!BoundedAiQueue.allowed(engine))return;
    Object layout=NativeAiQueue.call(NativeAiQueue.field(reader,"i1"),"b",Integer.valueOf(index));
    if(layout==null || NativeAiQueue.call(layout,"c").toString().trim().isEmpty())return;
@@ -20,7 +20,7 @@ public final class ReaderReady {
   }catch(Exception failure){android.util.Log.w("HaoDHReader","Preview gate: "+failure.getClass().getSimpleName());}
  }
  public static boolean keepTitle(Object reader){
-  try{return BoundedAiQueue.allowed(String.valueOf(NativeAiQueue.call(NativeAiQueue.field(reader,"X"),"getValue")));}
+  try{return BoundedAiQueue.allowed(String.valueOf(NativeAiQueue.call(NativeAiQueue.field(reader,"W"),"getValue")));}
   catch(Exception error){return false;}
  }
  public static String savedTitle(Object reader,String value){return keepTitle(reader)?null:value;}

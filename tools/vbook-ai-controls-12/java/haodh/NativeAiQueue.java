@@ -28,7 +28,7 @@ public final class NativeAiQueue {
         if (raw == null) return null; // Coroutine resume must retain its existing state machine.
         boolean scoped = false;
         try {
-            String engine = String.valueOf(call(field(reader, "X"), "getValue"));
+            String engine = String.valueOf(call(field(reader, "W"), "getValue"));
             if (!BoundedAiQueue.allowed(engine)) return null;
             scoped = true;
             if (((Integer) field(reader, "t1")) == index) {
@@ -131,8 +131,8 @@ public final class NativeAiQueue {
             Object source = call(reader, "Q0");
             List<?> toc = new ArrayList<>((List<?>) call(field(reader, "G0"), "getValue"));
             String book = String.valueOf(field(reader, "n0"));
-            Object model = call(field(reader, "T"), "getValue");
-            Object style = call(field(reader, "U"), "getValue");
+            Object model = call(field(reader, "S"), "getValue");
+            Object style = call(field(reader, "T"), "getValue");
             int count = Math.min(5, Math.max(1, p.getInt("count", 3)));
             boolean wifi = p.getBoolean("wifi", true);
             boolean enabled = p.getBoolean("enabled", false);
@@ -142,10 +142,10 @@ public final class NativeAiQueue {
         } catch (Exception error) { diagnostic(error); setStatus("Chưa lấy được chương đang đọc"); }
     }
     static List<Object> profile(Object reader) throws Exception {
-        return Arrays.asList(call(field(reader, "X"), "getValue"),
-            call(field(reader, "T"), "getValue"), call(field(reader, "U"), "getValue"),
-            call(field(reader, "Z"), "getValue"), call(field(reader, "a0"), "getValue"),
-            String.valueOf(field(reader, "h0")), Long.valueOf(profileRevision()));
+        return Arrays.asList(call(field(reader, "W"), "getValue"),
+            call(field(reader, "S"), "getValue"), call(field(reader, "T"), "getValue"),
+            call(field(reader, "Y"), "getValue"), call(field(reader, "Z"), "getValue"),
+            String.valueOf(field(reader, "g0")), Long.valueOf(profileRevision()));
     }
     private static long profileRevision() {
         try { return prefs().getLong("profile_revision", 0L); }
@@ -154,8 +154,8 @@ public final class NativeAiQueue {
     private static synchronized boolean live(Object reader, long token, Object model, Object style) {
         try {
             return token == epoch && owner.get() == reader
-                && Objects.equals(model, call(field(reader, "T"), "getValue"))
-                && Objects.equals(style, call(field(reader, "U"), "getValue"));
+                && Objects.equals(model, call(field(reader, "S"), "getValue"))
+                && Objects.equals(style, call(field(reader, "T"), "getValue"));
         } catch (Exception ignored) { return false; }
     }
     // A late result from a cancelled/replaced task must not overwrite the active queue status.

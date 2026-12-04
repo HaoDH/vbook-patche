@@ -1,7 +1,7 @@
 import java.util.*;import java.lang.reflect.*;import java.lang.ref.WeakReference;import java.util.concurrent.ExecutorService;import android.content.*;import haodh.NativeAiQueue;
 public class CursorTest {
  public static class State {public Object value; State(Object v){value=v;}public Object getValue(){return value;}}
- public static class Reader {public int t1=4;public State X=new State("ordinary-engine"),T=new State("model"),U=new State("style"),Z=new State("vi"),a0=new State("vi"),G0=new State(Collections.emptyList());public String n0="fixture",h0="profile";public Object Q0(){return new Object();}}
+ public static class Reader {public int t1=4;public State W=new State("ordinary-engine"),S=new State("model"),T=new State("style"),Y=new State("vi"),Z=new State("vi"),G0=new State(Collections.emptyList());public String n0="fixture",g0="profile";public Object Q0(){return new Object();}}
  static Field field(String n)throws Exception{Field f=NativeAiQueue.class.getDeclaredField(n);f.setAccessible(true);return f;}
  public static void main(String[] x)throws Exception{
  Map<String,Object> p=new HashMap<>();p.put("enabled",false);p.put("count",3);p.put("wifi",true);
