@@ -6,12 +6,12 @@ with zipfile.ZipFile(original) as a,zipfile.ZipFile(signed) as b:
     assert b.testzip() is None
     names=lambda z:{n for n in z.namelist() if not n.endswith('/') and not sig(n)}
     assert names(a)==names(b)
-    changed=sorted(n for n in names(a) if a.read(n)!=b.read(n));assert changed==['classes.dex','classes3.dex','lib/arm64-v8a/libvbcrypto.so'],changed
+    changed=sorted(n for n in names(a) if a.read(n)!=b.read(n));assert changed==['classes.dex','classes2.dex','classes3.dex','lib/arm64-v8a/libvbcrypto.so'],changed
     assert hashlib.sha256(b.read('lib/arm64-v8a/libvbcrypto.so')).hexdigest()=='ba6668868b1900b2d615aa26d3430894c5e555dbf116896c0be899c42e7e78bb'
-    for dex in ['classes.dex','classes3.dex']:assert b'3e8c1d89a3115ef035d69d75018c6219' not in b.read(dex)
+    for dex in ['classes.dex','classes2.dex','classes3.dex']:assert b'3e8c1d89a3115ef035d69d75018c6219' not in b.read(dex)
 def canonical(p):
     s=p.read_text(encoding='utf-8')
-    s=re.sub(r'(?m)^(\.field [^\n]*\bstatic\b[^\n]*?) = (?:false|null|0x0t|0x0L)$',r'\1',s)
+    s=re.sub(r'(?m)^(\.field [^\n]*\bstatic\b[^\n]*?) = (?:false|null|0x0|0x0t|0x0L)$',r'\1',s)
     def method(m):
         lines=[x.strip() for x in m[0].splitlines() if x.strip() and x.strip()!='nop' and not x.strip().startswith(('.line ','#'))]
         ids={};offset=0
@@ -26,9 +26,9 @@ def canonical(p):
     s=head+'\n'+'\n'.join(methods)
     return re.sub(r'(?m)^goto/(?:16|32) ', 'goto ',s)
 count=0
-for folder in ['smali','smali_classes3']:
+for folder in ['smali','smali_classes2','smali_classes3']:
     a={p.relative_to(expected/folder):p for p in (expected/folder).rglob('*.smali')};b={p.relative_to(decoded/folder):p for p in (decoded/folder).rglob('*.smali')};assert a.keys()==b.keys()
     differences=[str(k) for k in a if canonical(a[k])!=canonical(b[k])];assert not differences,differences
     count+=len(a)
-data={'version':'1.3.3-ai.12.3','versionCode':35,'abi':'arm64-v8a','sha256':hashlib.sha256(signed.read_bytes()).hexdigest(),'bytes':signed.stat().st_size,'changedEntries':changed,'verifiedClasses':count,'testEngineExcluded':True,'signature':'v2/v3 and zipalign verified separately; existing HaoDH certificate','runtime':'AI12.3 installed over AI12.2 with existing certificate; user confirmed Premium. Explore loads on Truyen CV and APP Wikidich on AI12.2; same decoder retained. Three local Premium state methods added; 21-method Morphe roundtrip passed. Full AI runtime retest not performed after Premium addition.','knownLimitations':['Other books/devices and provider failures need broader runtime coverage','Full paraphrase may still use approximate position mapping','Daily API limits remain local best-effort, not billing caps']}
+data={'version':'1.3.3-ai.12.4','versionCode':35,'abi':'arm64-v8a','sha256':hashlib.sha256(signed.read_bytes()).hexdigest(),'bytes':signed.stat().st_size,'changedEntries':changed,'verifiedClasses':count,'testEngineExcluded':True,'signature':'v2/v3 and zipalign verified separately; existing HaoDH certificate','runtime':'TTS prefetch native/source and policy tests passed; runtime audio continuity not yet measured on device. Existing Premium/Explore fixes retained.','knownLimitations':['Other books/devices and provider failures need broader runtime coverage','Full paraphrase may still use approximate position mapping','Daily API limits remain local best-effort, not billing caps']}
 report.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print(json.dumps(data,ensure_ascii=False,indent=2))

@@ -28,7 +28,7 @@ public final class NativeAiPatch {
  }
  private static BytecodePatch create(){
   BytecodePatchBuilder guard=new BytecodePatchBuilder(null,"Validate stock native AI hook methods before changes",false);guard.execute(c->{check(c);return Unit.INSTANCE;});
-  BytecodePatchBuilder b=new BytecodePatchBuilder("Native reader AI (vBook 1.3.3)","Reader AI, local Premium state and compatible source decoder. Stock vBook 1.3.3 (35), ARM64 only. Server entitlements unchanged.",false);
+  BytecodePatchBuilder b=new BytecodePatchBuilder("Native reader AI (vBook 1.3.3)","Reader AI, bounded TTS prefetch, local Premium state and compatible source decoder. Stock vBook 1.3.3 (35), ARM64 only. Server entitlements unchanged.",false);
   b.compatibleWith(new Compatibility("com.vbook.android","vBook",null,ApkFileType.APK,(Integer)null,null,Collections.singletonList(new AppTarget("1.3.3",Collections.singletonMap(SupportedAbi.ARM64_V8A,35),false,null,"Stock ARM64")),FormFactor.MOBILE));
   b.dependsOn(guard.build$morphe_patcher(),crypto());b.extendWith(()->resource("helpers.dex"));
   b.execute(c->{for(ClassDef cl:payload()){MutableClass dst=c.mutableClassDefBy(cl.getType());for(Method m:cl.getMethods()){String key=DexSupport.key(m);boolean direct=(m.getAccessFlags()&0xa)!=0||m.getName().startsWith("<");Set<MutableMethod> set=direct?dst.getDirectMethods():dst.getVirtualMethods();if(!set.removeIf(old->DexSupport.key(old).equals(key)))throw new IllegalStateException("Target disappeared "+key);set.add(new MutableMethod(m));}}return Unit.INSTANCE;});return b.build$morphe_patcher();

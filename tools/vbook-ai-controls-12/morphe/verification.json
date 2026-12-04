@@ -1,14 +1,12 @@
 {
-  "version": "1.10.2",
+  "version": "1.11.0",
   "patchCount": 5,
-  "newTarget": "vBook 1.3.3 ARM64 (35)",
-  "replacedMethods": 21,
+  "replacedMethods": 25,
   "verifiedStockClasses": 25440,
   "verifiedStockMethods": 115029,
-  "identicalHelperClasses": 54,
-  "resourcesPreservedExcept": "lib/arm64-v8a/libvbcrypto.so, pinned official 1.3.2 decoder",
-  "decoderSha256": "ba6668868b1900b2d615aa26d3430894c5e555dbf116896c0be899c42e7e78bb",
-  "deviceInstalled": true,
-  "devicePremiumConfirmedByUser": true,
-  "fullAiRuntimeRetestedAfterPremium": false
+  "identicalHelperClasses": 55,
+  "resourcesPreservedExcept": "Pinned official compatible crypto library retained",
+  "ttsLookahead": "Native current + 3 ahead; positive plugin preload clamped3-6; unsupported zero preserved; next chapter warmup at20%",
+  "deviceAudioGapMeasured": false,
+  "deviceInstalled": true
 }

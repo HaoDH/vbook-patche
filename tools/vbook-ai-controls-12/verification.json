@@ -1,21 +1,24 @@
 {
-  "version": "1.3.3-ai.12.3",
+  "version": "1.3.3-ai.12.4",
   "versionCode": 35,
   "abi": "arm64-v8a",
-  "sha256": "7bb252c58ff141a2f5cfedcdf70370b2da5e0071ba20402bc3d6437882562e4d",
-  "bytes": 29215750,
+  "sha256": "37b8b7fe85f0f1e736140dce3751613e8174fd0dc95ad5eeab5f078b9a3b5478",
+  "bytes": 29658118,
   "changedEntries": [
     "classes.dex",
+    "classes2.dex",
     "classes3.dex",
     "lib/arm64-v8a/libvbcrypto.so"
   ],
-  "verifiedClasses": 16908,
+  "verifiedClasses": 25360,
   "testEngineExcluded": true,
   "signature": "v2/v3 and zipalign verified separately; existing HaoDH certificate",
-  "runtime": "AI12.3 installed over AI12.2 with existing certificate; user confirmed Premium. Explore loads on Truyen CV and APP Wikidich on AI12.2; same decoder retained. Three local Premium state methods added; 21-method Morphe roundtrip passed. Full AI runtime retest not performed after Premium addition.",
+  "runtime": "Installed AI12.4 over AI12.3. Offline TTS/AI tests passed; actual audio gap not measured.",
   "knownLimitations": [
     "Other books/devices and provider failures need broader runtime coverage",
     "Full paraphrase may still use approximate position mapping",
     "Daily API limits remain local best-effort, not billing caps"
-  ]
+  ],
+  "deviceInstalled": true,
+  "deviceInstallMethod": "adb install -r succeeded; app launched; same signing certificate"
 }

@@ -24,7 +24,7 @@ def group(name,sources,classes):
   chunks.append(raw[at:]);(target/'haodh/NativeDbCallback.class').write_bytes(b''.join(chunks))
  for cls in classes:run(java/'java.exe','-cp',str(target)+';'+str(android),cls)
 t=S/'tests';j=S/'java/haodh';common=[t/'android/os/Handler.java',t/'android/os/Looper.java']
-group('speech',[j/'SpeechText.java',t/'SpeechTextTest.java'],['SpeechTextTest'])
+group('speech',[j/'SpeechText.java',t/'SpeechTextTest.java',j/'TtsBuffer.java',t/'TtsBufferTest.java'],['SpeechTextTest','TtsBufferTest'])
 
 group('anchor',[j/'ReaderAnchor.java',j/'ReaderCold.java',t/'AnchorTest.java',t/'ReaderAnchorTest.java'],['AnchorTest','haodh.ReaderAnchorTest'])
 group('ui',[j/'QueueUi.java',t/'haodh/NativeAiQueue.java',t/'haodh/NativeAiActions.java',t/'s9c.java',*common,t/'QueueUiTest.java',t/'StatusTest.java',t/'MenuActionTest.java'],['QueueUiTest','StatusTest','MenuActionTest'])

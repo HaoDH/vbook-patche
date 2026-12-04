@@ -57098,5 +57098,65 @@
         ]
       }
     ]
+  },
+  {
+    "path": "smali/f80.smali",
+    "baseSha256": "93a7ee19bd74b682c3e429e157eaebaa46e9d6666c57dd751c1566840bcc4d66",
+    "edits": [
+      {
+        "start": 3821,
+        "end": 3822,
+        "old": [
+          "    const/4 v3, 0x2\n"
+        ],
+        "new": [
+          "    const/4 v3, 0x4\n"
+        ]
+      }
+    ]
+  },
+  {
+    "path": "smali_classes3/w07.smali",
+    "baseSha256": "83b32dffedb6dabd6ce6b812f85cb28a84ce5d1b36c90708f52e9c3dfa10fb14",
+    "edits": [
+      {
+        "start": 2782,
+        "end": 2782,
+        "old": [],
+        "new": [
+          "    invoke-static {p1}, Lhaodh/TtsBuffer;->ahead(I)I\n",
+          "\n",
+          "    move-result p1\n",
+          "\n"
+        ]
+      },
+      {
+        "start": 4015,
+        "end": 4015,
+        "old": [],
+        "new": [
+          "    invoke-static {v1}, Lhaodh/TtsBuffer;->ahead(I)I\n",
+          "\n",
+          "    move-result v1\n",
+          "\n"
+        ]
+      }
+    ]
+  },
+  {
+    "path": "smali_classes2/o4g.smali",
+    "baseSha256": "c616dd959b644211cdb2fe8f1f3fd6a899c52acd406ec911f88cf5eb3328508d",
+    "edits": [
+      {
+        "start": 971,
+        "end": 972,
+        "old": [
+          "    const-wide v4, 0x3fe6666666666666L    # 0.7\n"
+        ],
+        "new": [
+          "    const-wide v4, 0x3fc999999999999aL    # 0.2\n"
+        ]
+      }
+    ]
   }
 ]
