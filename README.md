@@ -1,3 +1,5 @@
+Bản sửa: [vBook1.3.3 AI12.5 ARM64](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.3-ai.12.5) — sửa lỗi Scoped native AI preload blocked khi dùng DeepSeek, giữ Premium/TTS/Khám phá. Morphe1.11.1. [Chi tiết](docs/apk-builds/vbook-1.3.3-ai-controls-12.5.md).
+
 Bản mới: [vBook1.3.3 AI12.4 ARM64](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.3-ai.12.4) — tăng tải trước đoạn TTS và chuẩn bị chương kế sớm hơn, giữ Premium/AI/Khám phá. Morphe1.11.0. [Chi tiết](docs/apk-builds/vbook-1.3.3-ai-controls-12.4.md).
 
 Bản mới: [vBook1.3.3 AI12.3 ARM64](https://github.com/HaoDH/vbook-patche/releases/tag/vbook-1.3.3-ai.12.3) — bổ sung Premium cục bộ, sửa Khám phá, giữ tính năng AI và TTS. Morphe1.10.2. [Chi tiết](docs/apk-builds/vbook-1.3.3-ai-controls-12.3.md).

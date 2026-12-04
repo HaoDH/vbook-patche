@@ -10,7 +10,7 @@ import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** vBook 1.3.1 only. Populates the extension cache; never mutates reader layout. */
+/** vBook 1.3.3 only. Populates the extension cache; never mutates reader layout. */
 public final class NativeAiQueue {
     private static final ExecutorService WORK = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
         new ArrayBlockingQueue<Runnable>(1), new ThreadPoolExecutor.DiscardOldestPolicy());
@@ -36,7 +36,7 @@ public final class NativeAiQueue {
                 return null;
             }
             Class<?> hd = Class.forName("td0");
-            Object result = Class.forName("oxi").getConstructor(hd, hd, List.class, List.class)
+            Object result = Class.forName("oxi").getConstructor(hd, hd, Class.forName("mia"), List.class)
                 .newInstance(raw, null, null, Collections.emptyList());
             Set<Integer> indices = deferred.get(reader);
             if (indices == null) { indices = new HashSet<>(); deferred.put(reader, indices); }
