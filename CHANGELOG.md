@@ -1,3 +1,9 @@
+## [1.10.1](https://github.com/HaoDH/vbook-patche/compare/v1.10.0...v1.10.1) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* isolate editing language gate from discovery state ([8969610](https://github.com/HaoDH/vbook-patche/commit/8969610057ed107834044e6ea0d2cbe1964c7fca))
+
 ## [1.10.0](https://github.com/HaoDH/vbook-patche/compare/v1.9.0...v1.10.0) (2026-12-04)
 
 ### ✨ New Features
