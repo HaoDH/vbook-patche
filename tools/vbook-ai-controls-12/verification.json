@@ -1,17 +1,17 @@
 {
-  "version": "1.3.2-ai.11",
-  "versionCode": 34,
+  "version": "1.3.3-ai.12",
+  "versionCode": 35,
   "abi": "arm64-v8a",
-  "sha256": "1f89f18b5aaa690b09588b7dcee087d08c7eb7ee165ed80c984cdaca236268c2",
-  "bytes": 28899884,
+  "sha256": "f0a9c99ee876cf913661b0c903e9da44aed74e8987a8895bf8752b72818f712f",
+  "bytes": 29219846,
   "changedEntries": [
     "classes.dex",
     "classes3.dex"
   ],
-  "verifiedClasses": 16722,
+  "verifiedClasses": 16908,
   "testEngineExcluded": true,
   "signature": "v2/v3 and zipalign verified separately; existing HaoDH certificate",
-  "runtime": "Final device validation deferred at user request. Host fixtures, 90 extension mocks, 24 reflection ABI contracts and 8620 native references checked; no unresolved member references. Intermediate 1.3.2 build read the existing translated chapter with exact saved/rendered SHA match; final cover-state field fix is checked against stock ABI, not claimed device-tested.",
+  "runtime": "TTS heading regression and all AI12 host groups passed; 7694 native references and 24 reflection ABI contracts checked. Final APK not device-tested; no storage rewrite.",
   "knownLimitations": [
     "Other books/devices and provider failures need broader runtime coverage",
     "Full paraphrase may still use approximate position mapping",

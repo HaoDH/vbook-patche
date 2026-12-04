@@ -1,6 +1,6 @@
 {
-  "version": "1.6.0",
-  "sha256": "1f13ef836265850d4ceef914d1021e2786031c11b0fa03f2f215e638df0f17aa",
+  "version": "1.10.0",
+  "sha256": "39596e316f7c69712a34473c92a44c622528964cd193b54a784c6930023fb2ab",
   "patchCount": 5,
   "newTarget": "vBook 1.3.3 ARM64 (35)",
   "replacedMethods": 18,
