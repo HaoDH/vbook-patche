@@ -1,3 +1,9 @@
+## [1.10.2](https://github.com/HaoDH/vbook-patche/compare/v1.10.1...v1.10.2) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* restore Premium and source compatibility on vBook 1.3.3 ([1d35262](https://github.com/HaoDH/vbook-patche/commit/1d35262db0a02a37574ed4e0ba1f59388b9b0eea))
+
 ## [1.10.1](https://github.com/HaoDH/vbook-patche/compare/v1.10.0...v1.10.1) (2026-12-04)
 
 ### 🐛 Bug Fixes
