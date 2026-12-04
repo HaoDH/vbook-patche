@@ -1,3 +1,9 @@
+## [1.11.1](https://github.com/HaoDH/vbook-patche/compare/v1.11.0...v1.11.1) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* match native offscreen result constructor on vBook 1.3.3 ([dc60af5](https://github.com/HaoDH/vbook-patche/commit/dc60af5b0bfa33799d37b6a37ad70d6c5eddd9c6))
+
 ## [1.11.0](https://github.com/HaoDH/vbook-patche/compare/v1.10.2...v1.11.0) (2026-12-04)
 
 ### ✨ New Features
