@@ -22,5 +22,9 @@ for family in [p.stem for p in (S/'java/haodh').glob('*.java')]:
  for new in (out/'helpers-decoded/smali/haodh').glob(family+'*.smali'):shutil.copy2(new,helpers/new.name)
 for new in (S/'smali/haodh').glob('*.smali'):shutil.copy2(new,helpers/new.name)
 run(java/'java.exe','-jar',apktool,'b',decoded,'-o',out/'rebuilt.apk')
-run(sys.executable,S.parent/'vbook-reader-preview/artifact.py','repack',stock,out/'rebuilt.apk',out/'unsigned.apk')
-print('Unsigned AI12 ready:',out/'unsigned.apk')
+run(sys.executable,S.parent/'vbook-reader-preview/artifact.py','repack',stock,out/'rebuilt.apk',out/'dex-only.apk')
+crypto=S.parents[1]/'patches/src/main/resources/ai133/crypto-v132-arm64.so'
+assert hashlib.sha256(crypto.read_bytes()).hexdigest()=='ba6668868b1900b2d615aa26d3430894c5e555dbf116896c0be899c42e7e78bb'
+with zipfile.ZipFile(out/'dex-only.apk') as a,zipfile.ZipFile(out/'unsigned.apk','w') as b:
+ for entry in a.infolist():b.writestr(entry,crypto.read_bytes() if entry.filename=='lib/arm64-v8a/libvbcrypto.so' else a.read(entry.filename))
+print('Unsigned AI12.3 ready:' ,out/'unsigned.apk')

@@ -57046,5 +57046,57 @@
         "new": []
       }
     ]
+  },
+  {
+    "path": "smali/n9k.smali",
+    "baseSha256": "0475f0f9e4804d4bf50dd5e81629b9f5f052a89738bd99e40fdc341038d85fa7",
+    "edits": [
+      {
+        "start": 78,
+        "end": 79,
+        "old": [
+          "    iput-boolean p6, p0, Ln9k;->f:Z\n"
+        ],
+        "new": [
+          "    const/4 p6, 0x1\n",
+          "\n",
+          "    iput-boolean p6, p0, Ln9k;->f:Z\n"
+        ]
+      }
+    ]
+  },
+  {
+    "path": "smali/nbk.smali",
+    "baseSha256": "3371cb5cdd2acb1595f64225d03a1bc828eb11a8046f299889a7032f2b251f49",
+    "edits": [
+      {
+        "start": 59,
+        "end": 60,
+        "old": [
+          "    iput-boolean p6, p0, Lnbk;->f:Z\n"
+        ],
+        "new": [
+          "    const/4 p6, 0x1\n",
+          "\n",
+          "    iput-boolean p6, p0, Lnbk;->f:Z\n"
+        ]
+      }
+    ]
+  },
+  {
+    "path": "smali/y6e.smali",
+    "baseSha256": "641d2c6799b9474d09d853802fa18451dab205e5e7dd655323b4c3787143b2d7",
+    "edits": [
+      {
+        "start": 236,
+        "end": 237,
+        "old": [
+          "    const/4 p1, 0x0\n"
+        ],
+        "new": [
+          "    const/4 p1, 0x1\n"
+        ]
+      }
+    ]
   }
 ]

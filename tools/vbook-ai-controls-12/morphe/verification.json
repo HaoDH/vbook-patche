@@ -1,15 +1,14 @@
 {
-  "version": "1.10.1",
-  "sha256": "cd1e387074063f2b5e75df4ed1fd74c5381888a02457a4b294fbee7fcd2a87c2",
+  "version": "1.10.2",
   "patchCount": 5,
   "newTarget": "vBook 1.3.3 ARM64 (35)",
-  "replacedMethods": 18,
+  "replacedMethods": 21,
   "verifiedStockClasses": 25440,
   "verifiedStockMethods": 115029,
   "identicalHelperClasses": 54,
-  "resourcesPreserved": true,
-  "metadataGuards": "wrong package/version/code and changed method rejected",
-  "deviceFinalTested": false,
+  "resourcesPreservedExcept": "lib/arm64-v8a/libvbcrypto.so, pinned official 1.3.2 decoder",
+  "decoderSha256": "ba6668868b1900b2d615aa26d3430894c5e555dbf116896c0be899c42e7e78bb",
   "deviceInstalled": true,
-  "deviceExploreTest": "pending screen unlock"
+  "devicePremiumConfirmedByUser": true,
+  "fullAiRuntimeRetestedAfterPremium": false
 }
