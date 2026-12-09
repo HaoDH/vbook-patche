@@ -1,3 +1,13 @@
+## [1.12.0](https://github.com/HaoDH/vbook-patche/compare/v1.11.1...v1.12.0) (2026-12-09)
+
+### Updated App Support
+
+* Add Native reader AI for official vBook1.3.5 ARM64/versionCode38. Keeps queue/saved chapters, title/TTS fixes and local Premium state. Adds a pinned legacy-source fallback alongside the unchanged stock decoder.
+* Actual Morphe roundtrip verified27 replacements,2 approved native declarations,25,712 stock classes/116,130 stock methods and56 helpers. Original resources/native libraries are preserved.
+* Existing5 patch targets are unchanged. Device runtime on1.3.5 remains unverified; APK is offered as a prerelease.
+
+Release prepared locally from the verified bundle because GitHub Actions could not start due to the account billing/spending-limit restriction. No CI success is claimed.
+
 ## [1.11.1](https://github.com/HaoDH/vbook-patche/compare/v1.11.0...v1.11.1) (2026-12-04)
 
 ### 🐛 Bug Fixes
