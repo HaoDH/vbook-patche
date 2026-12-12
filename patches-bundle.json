@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T14:04:34",
-  "description": "## [1.12.0](https://github.com/HaoDH/vbook-patche/compare/v1.11.1...v1.12.0) (2026-12-09)\n\n### Updated App Support\n\n* Add Native reader AI for official vBook1.3.5 ARM64/versionCode38. Keeps queue/saved chapters, title/TTS fixes and local Premium state. Adds a pinned legacy-source fallback alongside the unchanged stock decoder.\n* Actual Morphe roundtrip verified27 replacements,2 approved native declarations,25,712 stock classes/116,130 stock methods and56 helpers. Original resources/native libraries are preserved.\n* Existing5 patch targets are unchanged. Device runtime on1.3.5 remains unverified; APK is offered as a prerelease.\n\nRelease prepared locally from the verified bundle because GitHub Actions could not start due to the account billing/spending-limit restriction. No CI success is claimed.\n",
-  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.12.0/patches-1.12.0.mpp",
+  "created_at": "2026-12-12T10:10:25",
+  "description": "## [1.13.0](https://github.com/HaoDH/vbook-patche/compare/v1.12.0...v1.13.0) (2026-12-12)\n\n### Updated App Support\n\n* Add Native reader AI for official vBook1.3.6 ARM64/versionCode40; retain all6 existing patch targets.\n* Preserve AI queue/saved translations, chapter-title protection, reading position, local Premium and bounded TTS prefetch. Adapt account constructors, startup bookmark/progress registers and translation deletion hooks to1.3.6.\n* Keep the stock decoder and add the pinned legacy compatibility decoder alongside it. Merge identical D8-generated annotations without allowing actual patch-class collisions.\n* Actual Morphe roundtrip verifies27 replacements,2 approved native declarations,25,775 stock classes/116,419 methods and56 helpers. All original resources/libraries are preserved. Wrong metadata and a tampered native method are rejected.\n\nBuilt and verified locally; GitHub Actions did not run. Device runtime on1.3.6 remains unverified; APK is available as a prerelease.\n",
+  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.13.0/patches-1.13.0.mpp",
   "signature_download_url": "",
-  "version": "1.12.0"
+  "version": "1.13.0"
 }

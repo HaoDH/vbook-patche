@@ -59,9 +59,9 @@ No APKs, user data, account tokens or signing keys are included. This is an inde
 ## Available patches
 
 <!-- PATCHES_START -->
-> **[v1.12.0](https://github.com/HaoDH/vbook-patche/releases/tag/v1.12.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;6 patches total
+> **[v1.13.0](https://github.com/HaoDH/vbook-patche/releases/tag/v1.13.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;7 patches total
 <details open>
-<summary>📦 vBook&nbsp;&nbsp;•&nbsp;&nbsp;6 patches</summary>
+<summary>📦 vBook&nbsp;&nbsp;•&nbsp;&nbsp;7 patches</summary>
 <br>
 
 **Package name:** `com.vbook.android`
@@ -79,6 +79,7 @@ No APKs, user data, account tokens or signing keys are included. This is an inde
 | [Native reader AI (vBook 1.3.2)](#native-reader-ai-vbook-1-3-2) | Reader AI actions and user-configured providers. Stock vBook 1.3.2 (34), ARM64 only. |  |
 | [Native reader AI (vBook 1.3.3)](#native-reader-ai-vbook-1-3-3) | Reader AI, bounded TTS prefetch, local Premium state and compatible source decoder. Stock vBook 1.3.3 (35), ARM64 only. Server entitlements unchanged. |  |
 | [Native reader AI (vBook 1.3.5)](#native-reader-ai-vbook-1-3-5) | Reader AI, bounded TTS prefetch, local Premium state and compatible source decoder. Stock vBook 1.3.5 (38), ARM64 only. Server entitlements unchanged. |  |
+| [Native reader AI (vBook 1.3.6)](#native-reader-ai-vbook-1-3-6) | Reader AI, bounded TTS prefetch, local Premium state and compatible source decoder. Stock vBook 1.3.6 (40), ARM64 only. Server entitlements unchanged. |  |
 
 </details>
 
