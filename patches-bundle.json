@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-12T10:10:25",
-  "description": "## [1.13.0](https://github.com/HaoDH/vbook-patche/compare/v1.12.0...v1.13.0) (2026-12-12)\n\n### Updated App Support\n\n* Add Native reader AI for official vBook1.3.6 ARM64/versionCode40; retain all6 existing patch targets.\n* Preserve AI queue/saved translations, chapter-title protection, reading position, local Premium and bounded TTS prefetch. Adapt account constructors, startup bookmark/progress registers and translation deletion hooks to1.3.6.\n* Keep the stock decoder and add the pinned legacy compatibility decoder alongside it. Merge identical D8-generated annotations without allowing actual patch-class collisions.\n* Actual Morphe roundtrip verifies27 replacements,2 approved native declarations,25,775 stock classes/116,419 methods and56 helpers. All original resources/libraries are preserved. Wrong metadata and a tampered native method are rejected.\n\nBuilt and verified locally; GitHub Actions did not run. Device runtime on1.3.6 remains unverified; APK is available as a prerelease.\n",
-  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.13.0/patches-1.13.0.mpp",
+  "created_at": "2026-12-13T16:36:34",
+  "description": "## [1.14.0](https://github.com/HaoDH/vbook-patche/compare/v1.13.0...v1.14.0) (2026-12-13)\n\n### Updated App Support\n\n* Add native reader AI for official vBook1.3.7 ARM64/versionCode41; retain all7 existing targets.\n* Keep local Premium, queue/saved translations, title protection, position mapping and bounded TTS prefetch while preserving upstream ebook/sync changes.\n* Update raw-result and translated-result ABI, removed content getter, HTML-body lookup, reader formatter, coroutine registers and reordered TTS warmup parameters.\n* Verified host/native checks and36 reflection contracts. Actual Morphe roundtrip covers27 replacements,2 native declarations,25,932 original classes/117,231 methods and56 helpers; original resources/libraries remain.\n\nBuilt and verified locally; GitHub Actions did not run. Device runtime on1.3.7 remains unverified; APK is offered as a prerelease.\n",
+  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.14.0/patches-1.14.0.mpp",
   "signature_download_url": "",
-  "version": "1.13.0"
+  "version": "1.14.0"
 }

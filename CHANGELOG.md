@@ -1,3 +1,14 @@
+## [1.14.0](https://github.com/HaoDH/vbook-patche/compare/v1.13.0...v1.14.0) (2026-12-13)
+
+### Updated App Support
+
+* Add native reader AI for official vBook1.3.7 ARM64/versionCode41; retain all7 existing targets.
+* Keep local Premium, queue/saved translations, title protection, position mapping and bounded TTS prefetch while preserving upstream ebook/sync changes.
+* Update raw-result and translated-result ABI, removed content getter, HTML-body lookup, reader formatter, coroutine registers and reordered TTS warmup parameters.
+* Verified host/native checks and36 reflection contracts. Actual Morphe roundtrip covers27 replacements,2 native declarations,25,932 original classes/117,231 methods and56 helpers; original resources/libraries remain.
+
+Built and verified locally; GitHub Actions did not run. Device runtime on1.3.7 remains unverified; APK is offered as a prerelease.
+
 ## [1.13.0](https://github.com/HaoDH/vbook-patche/compare/v1.12.0...v1.13.0) (2026-12-12)
 
 ### Updated App Support
