@@ -283,8 +283,30 @@ function ceBookExtras(options, id) {
     options.prompt = at < 0 ? options.prompt + '\n' + extra.trim() : options.prompt.slice(0, at) + extra + options.prompt.slice(at);
 }
 
+// Chinese raw chapters (source language zh, or mostly Han characters) are translated, not just edited: the prompt says so,
+// chapter titles go to the AI, and the output checks allow the 3-6x growth from Chinese to Vietnamese. Vietnamese
+// convert chapters keep the exact prompt and cache signature they had before.
+function ceIsChinese(text, from) {
+    if (/^zh/i.test(String(from || ''))) return true;
+    var s = String(text || '').replace(/\s+/g, ''), han = (s.match(/[\u3400-\u9fff]/g) || []).length;
+    return s.length > 0 && han / s.length > 0.3;
+}
+function ceChineseSource(options, text, from) {
+    if (!ceIsChinese(text, from)) return options;
+    options.chineseSource = true;
+    options.prompt = cePrompt(options);
+    ceBookExtras(options, options.bookId);
+    options.editTitles = true;
+    if (options.prompt.indexOf('Dòng đầu là tiêu đề chương') < 0) {
+        var at = options.prompt.lastIndexOf(CE_JSON_CONTRACT);
+        options.prompt = options.prompt.slice(0, at) + 'Dòng đầu là tiêu đề chương: dịch cả tiêu đề, dạng "Chương N: …" với N là số Ả Rập.\n' + options.prompt.slice(at);
+    }
+    options.signature = JSON.stringify([options.signature, 'zh', options.prompt.length]);
+    return options;
+}
+
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.12.2';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.13.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -608,9 +630,9 @@ function cePrompt(options) {
     if (options.sharedGlossary) manual.push('TÊN / THUẬT NGỮ DÙNG CHUNG (áp dụng mọi truyện):\n' + options.sharedGlossary);
     if (options.glossary) manual.push('TÊN / THUẬT NGỮ RIÊNG CHO TRUYỆN NÀY (ưu tiên khi khác bản chung):\n' + options.glossary);
     var values = {
-        source_language:'tiếng Việt convert QT/Hán Việt', target_language:'tiếng Việt tự nhiên',
+        source_language:options.chineseSource ? 'bản raw tiếng Trung' : 'tiếng Việt convert QT/Hán Việt', target_language:'tiếng Việt tự nhiên',
         style_prompt: 'PHONG CÁCH BIÊN TẬP:\n' + options.stylePrompt,
-        source_prompt: 'Biên tập toàn bộ nguyên chương, giữ đầy đủ diễn biến từ đầu đến cuối.',
+        source_prompt: options.chineseSource ? 'NGUỒN LÀ TIẾNG TRUNG: dịch toàn bộ nguyên chương sang tiếng Việt tự nhiên, giữ đầy đủ diễn biến từ đầu đến cuối; tên người, địa danh, môn phái, công pháp, cảnh giới dùng âm Hán Việt (vd 萧炎 → Tiêu Viêm), không dùng pinyin, không để sót chữ Hán.' : 'Biên tập toàn bộ nguyên chương, giữ đầy đủ diễn biến từ đầu đến cuối.',
         custom_instruction: options.instructions ? 'YÊU CẦU RIÊNG CHO TRUYỆN:\n' + options.instructions : '',
         memory_prompt: manual.join('\n')
     };
@@ -766,14 +788,15 @@ function ceSleep(ms) {
 }
 
 // Rough output-token estimate for a Vietnamese chapter (diacritics tokenize at ~2–3 chars/token) plus JSON overhead.
-function ceEstimateTokens(text) { return Math.ceil(String(text).length / 2.5) + 200; }
+function ceEstimateTokens(text) { var t = String(text), han = (t.match(/[\u3400-\u9fff]/g) || []).length; return Math.ceil((t.length - han) / 2.5 + han * 2.5) + 200; }
 
 // Reject replies that are clearly not a faithful Vietnamese edit, without claiming semantic verification:
 // summaries, runaway length or repeated lines (generation loops), leftover Chinese, or text that lost Vietnamese diacritics.
 function ceCheckOutput(text, edited, name) {
     function bad(why) { return ceError('Kết quả ' + name + ' ' + why + '; chưa lưu chương.', true); }
-    if (text.length >= 1000 && edited.length < text.length * 0.2) throw bad('ngắn bất thường, có thể đã tóm tắt hoặc thiếu nội dung');
-    if (text.length >= 500 && edited.length > text.length * 3) throw bad('dài bất thường, có thể bị lặp vòng');
+    var hanIn = (text.match(/[\u3400-\u9fff]/g) || []).length, zh = hanIn > text.replace(/\s+/g, '').length * 0.3;
+    if (text.length >= 1000 && edited.length < text.length * (zh ? 0.8 : 0.2)) throw bad('ngắn bất thường, có thể đã tóm tắt hoặc thiếu nội dung');
+    if (text.length >= 500 && edited.length > text.length * (zh ? 9 : 3)) throw bad('dài bất thường, có thể bị lặp vòng');
     var seen = {}, lines = edited.split('\n');
     for (var i = 0; i < lines.length; i++) {
         var line = lines[i].trim();
@@ -781,8 +804,8 @@ function ceCheckOutput(text, edited, name) {
         seen[line] = (seen[line] || 0) + 1;
         if (seen[line] === 5 && ceCountTerm(text, line, 3) < 3) throw bad('lặp lại một câu nhiều lần');
     }
-    var hanOut = (edited.match(/[㐀-鿿]/g) || []).length, hanIn = (text.match(/[㐀-鿿]/g) || []).length;
-    if (hanOut > Math.max(10, edited.length * 0.02) && hanOut > hanIn * 2) throw bad('còn nhiều chữ Hán chưa chuyển');
+    var hanOut = (edited.match(/[㐀-鿿]/g) || []).length;
+    if (hanOut > Math.max(10, edited.length * 0.02) && (zh || hanOut > hanIn * 2)) throw bad('còn nhiều chữ Hán chưa chuyển');
     function marked(s) {
         var letters = (s.match(/[A-Za-zÀ-ỹđĐ]/g) || []).length;
         return letters ? (s.match(/[À-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ]/g) || []).length / letters : 0;

@@ -1,3 +1,9 @@
+## 1.13.0
+
+- **Dịch thẳng từ tiếng Trung (raw)**: thêm ngôn ngữ nguồn “Tiếng Trung (raw)”. Extension cũng tự nhận ra chương chủ yếu là chữ Hán. Chương tiếng Trung được dịch hẳn sang tiếng Việt tự nhiên, tên riêng theo âm Hán Việt, dịch cả tiêu đề chương.
+- Sửa lỗi chương tiếng Trung luôn báo “dài bất thường”: bản dịch tiếng Việt thường dài gấp 3–6 lần số chữ Hán, nên trước đây bị loại dù AI đã dịch xong. Giờ giới hạn được nới riêng cho chương tiếng Trung, và chương còn sót nhiều chữ Hán sẽ bị loại.
+- Chương Việt convert giữ nguyên prompt và cache như trước.
+
 ## 1.12.2
 
 - Sửa nhận nhầm từ tiếng Việt bắt đầu bằng X (Xin, Xem, Xa, Xong, Xe…) là tên pinyin. Bản 1.12.1 vì thế gọi AI thêm 1 lượt cho gần như mọi chương, làm chương dịch lâu gấp đôi và dễ quá thời gian chờ hoặc chạm hạn mức.
