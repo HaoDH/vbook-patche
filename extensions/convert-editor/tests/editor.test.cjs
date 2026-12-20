@@ -328,8 +328,8 @@ test('lock rechecks cache populated by another runtime before acquisition',()=>{
  h.bridge=([cmd,b,key])=>{if(cmd==='HaoDH_AI_capabilities')return true;if(cmd==='HaoDH_AI_lock'){h.rows.set(entry[0],entry[1]);return token;}unlocks++;return true;};
  assert.equal(h.run('translate.js','Hello.','vi','qaa','chapterContent').code,0);assert.equal(h.calls.length,0);assert.equal(unlocks,2);
 });
-test('supported lock failures fail closed and provider failures release lease',()=>{
- const h=host();h.bridge=([cmd])=>{if(cmd==='HaoDH_AI_capabilities')return true;throw Error('lock failed');};assert.equal(h.run('translate.js','Test.','vi','qaa','chapterContent').code,1);assert.equal(h.calls.length,0);
+test('a failing lock bridge falls back to editing without the lock, and provider failures release the lease',()=>{
+ const h=host();h.bridge=([cmd])=>{if(cmd==='HaoDH_AI_capabilities')return true;throw Error('lock failed');};assert.equal(h.run('translate.js','Test.','vi','qaa','chapterContent').code,0);assert.equal(h.calls.length,1);
  const p=host({fallback_deepseek:'false'});let released=0;p.status=400;p.bridge=([cmd])=>cmd==='HaoDH_AI_capabilities'?true:cmd==='HaoDH_AI_lock'?token:(released++,true);assert.equal(p.run('translate.js','Test.','vi','qaa','chapterContent').code,1);assert.equal(released,1);
 });
 
@@ -458,7 +458,7 @@ test('shared helpers stay byte-identical with the Local extension',()=>{
     'ceStylePrompt','cePlainText','ceKey','ceCached','ceDefaultSystemPrompt','cePrompt','ceError','ceCheckOutput','ceFewShot','ceTemperature','ceSplitText',
     'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary',
     'ceParsePlain','ceSendPrompt','ceSendTermsHint','ceTts','ceNormalizeNames','ceReplaceTerm','ceHeadingNumber','ceChapterContext','ceStoreTail','ceLoadAddress','ceAddressContext','ceRememberAddress',
-    'ceLoadPeople','ceNameInText','cePeopleContext','ceRememberPerson','ceParseNameList','ceMemoryHas','ceImportNameList','ceBookExtras','ceTitleHeading','ceTocNames','ceApplyNames','cePinyinNames','ceFixPinyin','ceClearError','ceIsChinese','ceChineseSource','ceCheckOutput'])
+    'ceLoadPeople','ceNameInText','cePeopleContext','ceRememberPerson','ceParseNameList','ceMemoryHas','ceImportNameList','ceBookExtras','ceTitleHeading','ceTocNames','ceApplyNames','cePinyinNames','ceFixPinyin','ceClearError','ceIsChinese','ceChineseSource','ceCheckOutput','ceAcquire','ceRelease'])
     assert.equal(fn(local,name),fn(cloud,name),'diverged: '+name+' — apply the same change to both extensions');
   for(const name of ['CE_ADDRESS_TABLE','CE_ADDRESS_HINT','CE_PEOPLE_TABLE','CE_PEOPLE_HINT','CE_NAME_KINDS','CE_SAMPLE_MAX','CE_PINYIN','CE_HANVIET_RULE','CE_TERMS_MARK','CE_JSON_CONTRACT','CE_PLAIN_CONTRACT','CE_TAIL_SIZE','CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
     assert.equal(v(local,name),v(cloud,name),'diverged: '+name);
@@ -723,4 +723,14 @@ test('DeepSeek-only: usage reasons, connection check and monthly budget still wo
   const d=new Date(),day=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
   const b=host({monthly_budget_usd:'1'});b.rows.set('|ce_usage|old',JSON.stringify({day:day,provider:'deepseek',model:'deepseek-flash',book:'x',input:1,output:1,tokens:2,cost:null,estimate:1.2}));
   assert.equal(run(b,'Nội dung.').code,1);assert.equal(b.calls.length,0);
+});
+
+test('a misbehaving APK lock bridge never fails a finished chapter',()=>{
+  for(const mode of ['unlock-false','unlock-throws','lock-throws','lock-bad']){
+    const h=host();h.respond=input=>'Đã sửa '+input;
+    h.bridge=a=>{if(a[0]==='HaoDH_AI_capabilities')return true;
+      if(a[0]==='HaoDH_AI_lock'){if(mode==='lock-throws')throw new Error('AI extension not permitted');return mode==='lock-bad'?42:'12345678-1234-1234-1234-123456789012';}
+      if(a[0]==='HaoDH_AI_unlock'){if(mode==='unlock-throws')throw new Error('x');return mode==='unlock-false'?false:true;}};
+    const r=run(h,'Một chương.');assert.equal(r.code,0,mode+': '+r.data);assert.equal(r.data,'Đã sửa Một chương.');
+  }
 });

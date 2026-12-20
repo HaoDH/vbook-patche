@@ -2,6 +2,7 @@
 
 - **Chỉ còn DeepSeek**: bỏ Gemini, OpenRouter, Groq, Cloudflare, Tùy chỉnh và PC LAN cùng các công tắc liên quan (cho phép nguồn trả phí, dự phòng, chuỗi nguồn miễn phí). Bộ chọn model chỉ còn DeepSeek Flash và DeepSeek V4 Pro. Ai đang chọn model khác sẽ tự chuyển sang DeepSeek Flash. Cache DeepSeek cũ được giữ nguyên.
 - **Lỗi gần nhất có chi tiết**: màn thống kê và menu AI hiện nội dung lỗi thật kèm thời gian. Thông báo “Biên tập AI chưa thành công” của APK không cho biết lý do, nên muốn biết vì sao thì xem ở đây.
+- Khóa chương của APK không còn làm hỏng chương đã dịch xong: nếu cầu nối APK lỗi ở bước lấy hoặc trả khóa, extension ghi log và vẫn trả bản biên tập (trước đây báo lỗi dù DeepSeek đã dịch xong).
 - Thêm ngôn ngữ nguồn “Việt Convert” (vi-convert) theo chuẩn mới của vBook.
 
 ## 1.13.0

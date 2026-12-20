@@ -779,9 +779,20 @@ function ceAcquire(options, text) {
     var supported;
     try { supported = __(['HaoDH_AI_capabilities']); } catch (e) { return null; }
     if (supported !== true) return null;
-    var token = __(['HaoDH_AI_lock', String(options.bookId), ceKey(text, options.signature)]);
-    if (typeof token !== 'string' || !/^[0-9a-f-]{36}$/.test(token)) throw new Error('Không lấy được khóa biên tập chương.');
+    // The lock only stops two readers editing the same chapter at once. A patched APK whose bridge misbehaves must not
+    // cost a finished chapter, so lock and unlock problems are logged and the edit goes on without the lock.
+    var token;
+    try { token = __(['HaoDH_AI_lock', String(options.bookId), ceKey(text, options.signature)]); }
+    catch (e2) { console.log('Không lấy được khóa biên tập chương (' + e2.message + '); tiếp tục không khóa.'); return null; }
+    token = token === null || token === undefined ? '' : String(token);
+    if (!/^[0-9a-f-]{36}$/.test(token)) { console.log('Khóa biên tập chương không hợp lệ; tiếp tục không khóa.'); return null; }
     return token;
+}
+function ceRelease(token) {
+    if (token === null) return;
+    var ok;
+    try { ok = __(['HaoDH_AI_unlock', token]); } catch (e) { ok = e.message; }
+    if (String(ok) !== 'true') console.log('Không giải phóng được khóa biên tập chương (' + ok + '); bản biên tập vẫn được giữ.');
 }
 
 // Chapter title lines kept out of the AI call: "Chương 12", "Chương mười hai", "Đệ nhất bách chương", "第12章",
@@ -832,7 +843,7 @@ function ceEdit(value, options, force) {
         ceClearError();
         return ceTts(result.text);
     } finally {
-        if (token !== null && __(['HaoDH_AI_unlock', token]) !== true) throw new Error('Không giải phóng được khóa biên tập chương.');
+        ceRelease(token);
     }
 }
 
