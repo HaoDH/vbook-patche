@@ -307,7 +307,7 @@ function ceChineseSource(options, text, from) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.7.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.7.1';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -779,9 +779,20 @@ function ceAcquire(options, text) {
     var supported;
     try { supported = __(['HaoDH_AI_capabilities']); } catch (e) { return null; }
     if (supported !== true) return null;
-    var token = __(['HaoDH_AI_lock', String(options.bookId), ceKey(text, options.signature)]);
-    if (typeof token !== 'string' || !/^[0-9a-f-]{36}$/.test(token)) throw new Error('Không lấy được khóa biên tập chương.');
+    // The lock only stops two readers editing the same chapter at once. A patched APK whose bridge misbehaves must not
+    // cost a finished chapter, so lock and unlock problems are logged and the edit goes on without the lock.
+    var token;
+    try { token = __(['HaoDH_AI_lock', String(options.bookId), ceKey(text, options.signature)]); }
+    catch (e2) { console.log('Không lấy được khóa biên tập chương (' + e2.message + '); tiếp tục không khóa.'); return null; }
+    token = token === null || token === undefined ? '' : String(token);
+    if (!/^[0-9a-f-]{36}$/.test(token)) { console.log('Khóa biên tập chương không hợp lệ; tiếp tục không khóa.'); return null; }
     return token;
+}
+function ceRelease(token) {
+    if (token === null) return;
+    var ok;
+    try { ok = __(['HaoDH_AI_unlock', token]); } catch (e) { ok = e.message; }
+    if (String(ok) !== 'true') console.log('Không giải phóng được khóa biên tập chương (' + ok + '); bản biên tập vẫn được giữ.');
 }
 
 // Chapter title lines kept out of the AI call: "Chương 12", "Chương mười hai", "Đệ nhất bách chương", "第12章",
@@ -832,7 +843,7 @@ function ceEdit(value, options, force) {
         ceClearError();
         return ceTts(result.text);
     } finally {
-        if (token !== null && __(['HaoDH_AI_unlock', token]) !== true) throw new Error('Không giải phóng được khóa biên tập chương.');
+        ceRelease(token);
     }
 }
 
@@ -933,12 +944,12 @@ function ceRecordError(error) {
     else if (/429|quota|hạn mức|giới hạn/.test(message)) category='Đã chạm hạn mức AI; kiểm tra nguồn hoặc giới hạn cục bộ.';
     else if (/timeout|timed out|thời gian|kết nối/.test(message)) category='Không kết nối được hoặc quá thời gian chờ.';
     else if (/json|bị cắt|quá ngắn|rỗng/.test(message)) category='AI trả kết quả không hợp lệ hoặc chưa đầy đủ.';
-    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category})); } catch(ignored) {}
+    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category,message:String(error && error.message || error).substring(0,300)})); } catch(ignored) {}
 }
 function ceLastErrorSummary() {
     try { var book=ceBook(),raw=book && book.id && localDatabase.get(String(book.id),'ce_runtime','last_error'),row=raw && JSON.parse(raw);
         if(raw==='')return 'Lỗi gần nhất: không có, chương gần nhất đã biên tập thành công.';
-        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category;
+        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category+(row.message?' Chi tiết: '+row.message:'')+(row.at?' ('+new Date(row.at).toLocaleString()+')':'');
     } catch(ignored) {}
     return 'Lỗi gần nhất: chưa ghi nhận từ bản cập nhật này.';
 }

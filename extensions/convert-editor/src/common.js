@@ -306,7 +306,7 @@ function ceChineseSource(options, text, from) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.13.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.14.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -343,21 +343,14 @@ var CE_PROVIDERS = {
 // The vBook model picker (model.js) doubles as the provider picker: each entry carries its provider and the id sent upstream.
 // remote:'' means the upstream model id is typed into that provider's config field (openrouter_model/groq_model/custom_model).
 var CE_MODELS = [
-    {id:'deepseek-flash',    provider:'deepseek',   remote:'deepseek-flash',           name:'DeepSeek Flash',                description:'Trả phí, cần bật cho phép nguồn trả phí; không suy luận dài.'},
+    {id:'deepseek-flash',    provider:'deepseek',   remote:'deepseek-flash',           name:'DeepSeek Flash',                description:'Nhanh, rẻ; dùng mặc định.'},
     {id:'deepseek-v4-pro',   provider:'deepseek',   remote:'deepseek-v4-pro',          name:'DeepSeek V4 Pro',               description:'Trả phí, ưu tiên chất lượng; đắt hơn Flash.'},
-    {id:'gemini-flash-lite', provider:'gemini',     remote:'gemini-flash-lite-latest', name:'Gemini Flash-Lite (miễn phí)',  description:'Miễn phí ~500 lượt/ngày. Dữ liệu bản free có thể được Google dùng để huấn luyện.'},
-    {id:'gemini-flash',      provider:'gemini',     remote:'gemini-flash-latest',      name:'Gemini Flash (miễn phí)',       description:'Miễn phí, chất lượng hơn nhưng rất ít lượt/ngày.'},
-    {id:'openrouter-free',   provider:'openrouter', remote:'',                         name:'OpenRouter (model free)',       description:'Miễn phí ~50 lượt/ngày. Nhập ID model vào ô OpenRouter.'},
-    {id:'groq-free',         provider:'groq',       remote:'',                         name:'Groq (miễn phí)',               description:'Miễn phí, rất nhanh, hạn mức token/ngày. Mặc định openai/gpt-oss-120b; đổi ở ô Groq.'},
-    {id:'cloudflare-free',   provider:'cloudflare', remote:'',                         name:'Cloudflare Workers AI (miễn phí)', description:'Miễn phí ~10.000 neuron/ngày. Nhập Account ID + API token; mặc định Llama 3.3 70B.'},
-    {id:'custom',            provider:'custom',     remote:'',                         name:'Tùy chỉnh (OpenAI-compatible)', description:'Tự nhập endpoint, API key và ID model. Có thể tắt JSON mode cho server local (llama.cpp).'},
-    {id:'lan-local',         provider:'lan',        remote:'',                         name:'PC local (LAN) – Ollama/llama.cpp', description:'Model chạy trên PC, điện thoại gọi qua wifi LAN. Nhập địa chỉ IP:port của PC và ID model; JSON mode mặc định tắt, không cần API key.'}
 ];
 
 function ceModelInfo(id) {
     for (var i = 0; i < CE_MODELS.length; i++) if (CE_MODELS[i].id === id) return CE_MODELS[i];
     // Unknown id: the free default, looked up by id so reordering the model list cannot change it.
-    for (var j = 0; j < CE_MODELS.length; j++) if (CE_MODELS[j].id === 'gemini-flash-lite') return CE_MODELS[j];
+    for (var j = 0; j < CE_MODELS.length; j++) if (CE_MODELS[j].id === 'deepseek-flash') return CE_MODELS[j];
     return CE_MODELS[0];
 }
 
@@ -504,7 +497,7 @@ function ceDefaultModel() {
     if (ceModelById(configured)) return configured;
     var active;
     try { active = localDatabase.get('', 'ce_runtime', 'active_model'); } catch (e) { active = null; }
-    return active && ceModelById(String(active)) ? String(active) : 'gemini-flash-lite';
+    return active && ceModelById(String(active)) ? String(active) : 'deepseek-flash';
 }
 
 function ceSettings(model, style) {
@@ -866,7 +859,7 @@ function ceSplitRequest(halves, options, context) {
 
 // Free sources to try after the chosen one fails, in the order of config free_chain_order (model ids), skipping the
 // chosen provider and any source without key/endpoint/model. OpenRouter only with a :free model.
-var CE_FREE_CHAIN_DEFAULT = 'gemini-flash-lite,groq-free,cloudflare-free,openrouter-free';
+var CE_FREE_CHAIN_DEFAULT = '';
 function ceFreeChain(primary) {
     var ids = ceConfig('free_chain_order', CE_FREE_CHAIN_DEFAULT).split(/[\s,;]+/), out = [], seen = {};
     seen[primary.provider] = true;
@@ -1017,9 +1010,20 @@ function ceAcquire(options, text) {
     var supported;
     try { supported = __(['HaoDH_AI_capabilities']); } catch (e) { return null; }
     if (supported !== true) return null;
-    var token = __(['HaoDH_AI_lock', String(options.bookId), ceKey(text, options.signature)]);
-    if (typeof token !== 'string' || !/^[0-9a-f-]{36}$/.test(token)) throw new Error('Không lấy được khóa biên tập chương.');
+    // The lock only stops two readers editing the same chapter at once. A patched APK whose bridge misbehaves must not
+    // cost a finished chapter, so lock and unlock problems are logged and the edit goes on without the lock.
+    var token;
+    try { token = __(['HaoDH_AI_lock', String(options.bookId), ceKey(text, options.signature)]); }
+    catch (e2) { console.log('Không lấy được khóa biên tập chương (' + e2.message + '); tiếp tục không khóa.'); return null; }
+    token = token === null || token === undefined ? '' : String(token);
+    if (!/^[0-9a-f-]{36}$/.test(token)) { console.log('Khóa biên tập chương không hợp lệ; tiếp tục không khóa.'); return null; }
     return token;
+}
+function ceRelease(token) {
+    if (token === null) return;
+    var ok;
+    try { ok = __(['HaoDH_AI_unlock', token]); } catch (e) { ok = e.message; }
+    if (String(ok) !== 'true') console.log('Không giải phóng được khóa biên tập chương (' + ok + '); bản biên tập vẫn được giữ.');
 }
 
 // Chapter title lines kept out of the AI call: "Chương 12", "Chương mười hai", "Đệ nhất bách chương", "第12章",
@@ -1066,7 +1070,7 @@ function ceEdit(value, options, force) {
         ceClearError();
         return ceTts(result.text);
     } finally {
-        if (token !== null && __(['HaoDH_AI_unlock', token]) !== true) throw new Error('Không giải phóng được khóa biên tập chương.');
+        ceRelease(token);
     }
 }
 
@@ -1359,6 +1363,7 @@ function ceUsageReport(bookId) {
     var rows=ceUsageRows(),all=ceUsageTotals(null,false,rows),byDay={},days=[],lines=[];
     for(var key in all){var t=all[key];if(!byDay[t.day]){byDay[t.day]=[];days.push(t.day);}byDay[t.day].push(t);}
     days.sort().reverse();
+    lines.push(ceLastErrorSummary());
     lines.push('Thống kê trên máy, không phải hóa đơn. Tiền là ước tính DeepSeek theo bảng giá; (≤) = lượt cũ chưa ghi giờ, tính theo giá cao điểm.');
     if(!days.length)lines.push('Chưa ghi nhận lượt gọi.');
     for(var d=0;d<days.length && d<14;d++) {
@@ -1392,7 +1397,7 @@ function ceMonthSpend() {
 function ceSpendCheck(ctx) {
     var budget=ctx.provider==='deepseek'?ceMonthlyBudget():0;
     if(budget && ceMonthSpend()>=budget)throw ceError('Đã chạm ngân sách DeepSeek tháng này (~$'+ceMoney(ceMonthSpend())+' / $'+ceMoney(budget)+'). Tăng ngân sách trong cấu hình hoặc dùng nguồn miễn phí.',false);
-    if ((ctx.provider==='deepseek' || ctx.provider==='custom' || ctx.provider==='openrouter' && ctx.remote!=='openrouter/free' && !/:free$/.test(ctx.remote)) && ceConfig('allow_paid','false')!=='true')
+    if ((ctx.provider==='custom' || ctx.provider==='openrouter' && ctx.remote!=='openrouter/free' && !/:free$/.test(ctx.remote)) && ceConfig('allow_paid','false')!=='true')
         throw ceError('Nguồn có thể tính phí bị khóa. Bật Cho phép nguồn trả phí trong cấu hình để dùng.',false);
     var names=['daily_request_limit','daily_token_limit'], limits=[];
     for(var i=0;i<names.length;i++) { var raw=ceConfig(names[i],'0'); if(!/^\d+$/.test(raw))throw ceError('Hạn mức phải là số nguyên không âm; 0 = không giới hạn.',false); if(!isFinite(Number(raw)) || Number(raw)>9007199254740991)throw ceError('Hạn mức quá lớn.',false); limits.push(Number(raw)); }
@@ -1453,12 +1458,12 @@ function ceRecordError(error) {
     else if (/429|quota|hạn mức|giới hạn/.test(message)) category='Đã chạm hạn mức AI; kiểm tra nguồn hoặc giới hạn cục bộ.';
     else if (/timeout|timed out|thời gian|kết nối/.test(message)) category='Không kết nối được hoặc quá thời gian chờ.';
     else if (/json|bị cắt|quá ngắn|rỗng/.test(message)) category='AI trả kết quả không hợp lệ hoặc chưa đầy đủ.';
-    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category})); } catch(ignored) {}
+    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category,message:String(error && error.message || error).substring(0,300)})); } catch(ignored) {}
 }
 function ceLastErrorSummary() {
     try { var book=ceBook(),raw=book && book.id && localDatabase.get(String(book.id),'ce_runtime','last_error'),row=raw && JSON.parse(raw);
         if(raw==='')return 'Lỗi gần nhất: không có, chương gần nhất đã biên tập thành công.';
-        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category;
+        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category+(row.message?' Chi tiết: '+row.message:'')+(row.at?' ('+new Date(row.at).toLocaleString()+')':'');
     } catch(ignored) {}
     return 'Lỗi gần nhất: chưa ghi nhận từ bản cập nhật này.';
 }
