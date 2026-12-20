@@ -658,10 +658,43 @@ test('edit_titles sends the title and keeps the AI title only when the chapter n
 });
 
 test('table of contents gets remembered names without an AI call',()=>{
-  const h=host();h.rows.set('book-1|ce_characters|Lâm động','Lâm Động');h.rows.set('book-1|ce_terms|đấu khí','Đấu Khí');
+  const h=host({toc_translate:'false'});h.rows.set('book-1|ce_characters|Lâm động','Lâm Động');h.rows.set('book-1|ce_terms|đấu khí','Đấu Khí');
   assert.equal(h.run('translate.js','Chương 1: Lâm động xuất quan, luyện đấu khí','vi','qaa','tableOfContent').data,'Chương 1: Lâm Động xuất quan, luyện đấu khí');
   assert.equal(h.calls.length,0);
   h.settings.toc_names='false';assert.equal(h.run('translate.js','Chương 1: Lâm động','vi','qaa','tableOfContent').data,'Chương 1: Lâm động');
+});
+
+// ---- 1.15.0: AI-translated table of contents ----
+test('TOC titles are translated in one batch with the next TOC titles, cached per title, and keep chapter numbers',()=>{
+  const h=host();h.toc=[{id:'1',position:0,title:{raw:'第1章 出关'}},{id:'2',position:1,title:{raw:'第2章 炼气'}},{id:'3',position:2,title:{raw:'第3章 回家'}}];
+  h.respond=input=>input.split('\n').map(l=>l.replace(/^第(\d+)章 (.*)$/,(_,n,t)=>'Chương '+n+': '+({'出关':'Xuất quan','炼气':'Luyện khí','回家':'Về nhà'})[t])).join('\n');
+  assert.equal(h.run('translate.js','第1章 出关','zh','qaa','tableOfContent').data,'Chương 1: Xuất quan');
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0].body.messages[1].content,'第1章 出关\n第2章 炼气\n第3章 回家');
+  assert.equal(h.calls[0].body.response_format.type,'json_object');assert.equal(h.calls[0].body.max_tokens,4096);
+  assert.equal(h.run('translate.js','第2章 炼气','zh','qaa','tableOfContent').data,'Chương 2: Luyện khí');
+  assert.equal(h.run('translate.js','第3章 回家\n第1章 出关','zh','qaa','tableOfContent').data,'Chương 3: Về nhà\nChương 1: Xuất quan');
+  assert.equal(h.calls.length,1);
+});
+test('TOC translation never fails the list: wrong number, wrong line count or HTTP error keep the source title',()=>{
+  const wrong=host();wrong.toc=[];wrong.respond=()=>'Chương 9: Sai';
+  assert.equal(wrong.run('translate.js','第1章 出关','zh','qaa','tableOfContent').data,'第1章 出关');
+  const count=host();count.toc=[];count.respond=()=>'Chương 1: A\nChương 2: B';
+  assert.equal(count.run('translate.js','第1章 甲','zh','qaa','tableOfContent').data,'第1章 甲');
+  const http=host();http.toc=[];http.status=500;http.errorBody='{}';
+  assert.equal(http.run('translate.js','第1章 甲','zh','qaa','tableOfContent').code,0);
+  const nokey=host({api_key:''});assert.equal(nokey.run('translate.js','第1章 甲','zh','qaa','tableOfContent').data,'第1章 甲');assert.equal(nokey.calls.length,0);
+  const vi=host();vi.toc=[];assert.equal(vi.run('translate.js','Chương 1: Lâm động xuất quan','vi','qaa','tableOfContent').data,'Chương 1: Lâm động xuất quan');assert.equal(vi.calls.length,0);
+  const ok=host();ok.toc=[];ok.rows.set('book-1|ce_characters|Lâm động','Lâm Động');ok.respond=()=>'Chương 1: Lâm động rời ải';
+  assert.equal(ok.run('translate.js','第1章 林动出关','zh','qaa','tableOfContent').data,'Chương 1: Lâm Động rời ải');
+});
+
+test('a TOC title another call is translating is waited for, not paid twice',()=>{
+  const h=host();h.toc=[];h.sleeps=[];h.respond=()=>'Chương 1: A';
+  h.run('translate.js','第1章 甲','zh','qaa','tableOfContent');
+  const pending=[...h.rows.keys()].find(k=>k.includes('|ce_toc_wait|'));assert.ok(pending);
+  const other=host();other.toc=[];other.sleeps=[];other.rows.set(pending.replace('ce_toc_wait','ce_toc_wait'),String(Date.now()));
+  let n=0;const orig=other.rows.get.bind(other.rows);other.rows.get=k=>{if(k.includes('|ce_toc|')&&++n>1)return 'Chương 1: A';return orig(k);};
+  assert.equal(other.run('translate.js','第1章 甲','zh','qaa','tableOfContent').data,'Chương 1: A');assert.equal(other.calls.length,0);assert.equal(other.sleeps.length,1);
 });
 
 // ---- 1.12.1: pinyin names, sticky last error ----

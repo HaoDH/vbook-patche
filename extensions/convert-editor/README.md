@@ -1,3 +1,8 @@
+## 1.15.0
+
+- **Dịch tên chương tiếng Trung trong danh mục**: trước đây danh mục chỉ thay tên nhân vật theo bộ nhớ, nên truyện raw tiếng Trung vẫn hiện “第1章 …” dù nội dung đã dịch. Giờ tên chương có chữ Hán được DeepSeek dịch theo lô khoảng 40 tên một lượt (lô đầu tự lấy thêm các chương kế tiếp), lưu lại từng tên nên mỗi tên chỉ tốn token một lần. Tên dịch phải giữ đúng số chương, không thì giữ tên gốc. Tắt được bằng “Dịch tên chương trong mục lục”.
+- Tên chương đã là tiếng Việt (truyện convert) vẫn như cũ: không gọi AI, chỉ thay tên theo bộ nhớ.
+
 ## 1.14.0
 
 - **Chỉ còn DeepSeek**: bỏ Gemini, OpenRouter, Groq, Cloudflare, Tùy chỉnh và PC LAN cùng các công tắc liên quan (cho phép nguồn trả phí, dự phòng, chuỗi nguồn miễn phí). Bộ chọn model chỉ còn DeepSeek Flash và DeepSeek V4 Pro. Ai đang chọn model khác sẽ tự chuyển sang DeepSeek Flash. Cache DeepSeek cũ được giữ nguyên.

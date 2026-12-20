@@ -306,7 +306,7 @@ function ceChineseSource(options, text, from) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.14.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.15.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -1099,6 +1099,105 @@ function ceTitleHeading(source, edited, options) {
 function ceTocNames(text, options) {
     if (!text || !options.useMemory || ceConfig('toc_names', 'true') !== 'true') return text;
     return ceApplyNames(text, text, options.memoryRows);
+}
+
+// Table of contents translated by the AI (toc_translate, cloud only): Chinese titles (any Han character; convert titles
+// already in Vietnamese only get ceTocNames) not seen before go to the model in batches
+// of up to CE_TOC_BATCH, one title per line, and each answer is stored per title, so a title is paid for once. When the
+// app asks for one title, the next titles of the book's table of contents ride along in the same call. A title keeps its
+// source text when the answer drops or changes its chapter number; any failure falls back to ceTocNames, never an error.
+var CE_TOC_TABLE = 'ce_toc', CE_TOC_BATCH = 40;
+var CE_TOC_PROMPT = 'Bạn dịch/biên tập tiêu đề chương truyện mạng sang tiếng Việt tự nhiên, ngắn gọn, đúng văn phong truyện. ' +
+    'Đầu vào là tiếng Trung hoặc bản convert Hán Việt, mỗi dòng một tiêu đề. Giữ nguyên số chương và viết dạng "Chương N: …" ' +
+    '(第N章 -> Chương N); không thêm, không bỏ, không gộp dòng; tên người, địa danh dùng dạng Hán Việt, không dùng pinyin. ' +
+    'Trả JSON duy nhất {"text":"các tiêu đề đã dịch, mỗi dòng một tiêu đề, đúng thứ tự và đúng số dòng đầu vào"}.';
+function ceTocSignature(options) { return JSON.stringify([CE_VERSION, 'toc1', options.model]); }
+function ceTocNeighbours(line) {
+    var toc; try { toc = localBook.getTableOfContent(); } catch (e) { return []; }
+    if (!toc || !toc.length) return [];
+    for (var i = 0; i < toc.length; i++) {
+        var title = toc[i] && toc[i].title, key = null;
+        if (!title) continue;
+        for (var k in title) if (Object.prototype.hasOwnProperty.call(title, k) && String(title[k]).trim() === line) { key = k; break; }
+        if (key === null) continue;
+        var out = [];
+        for (var j = i + 1; j < toc.length && out.length < CE_TOC_BATCH - 1; j++) {
+            var t = toc[j] && toc[j].title && toc[j].title[key];
+            if (t && /[\u3400-\u9fff]/.test(String(t))) out.push(String(t).trim());
+        }
+        return out;
+    }
+    return [];
+}
+function ceTocTitleOk(source, title) {
+    title = String(title || '').trim();
+    if (!title || title.length > Math.max(200, source.length * 6)) return '';
+    var n = ceHeadingNumber(source);
+    return n === null || ceHeadingNumber(title) === n ? title : '';
+}
+function ceTocTitles(text, options) {
+    var named = ceTocNames(text, options);
+    if (ceConfig('toc_translate', 'true') !== 'true' || !options.bookId || !options.providerCtx || !options.providerCtx.key) return named;
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n'), sig = ceTocSignature(options), done = {}, missing = [], seen = {};
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line || !/[\u3400-\u9fff]/.test(line) || Object.prototype.hasOwnProperty.call(done, line)) continue;
+        var row = localDatabase.get(options.bookId, CE_TOC_TABLE, ceKey(line, sig));
+        if (row) done[line] = String(row);
+        else if (!seen[line]) { seen[line] = true; missing.push(line); }
+    }
+    // The app asks for many titles at once; a title another call is already translating is waited for (up to 60 s)
+    // instead of being paid for twice.
+    var now = new Date().getTime(), waiting = [], own = [];
+    for (var w = 0; w < missing.length; w++) {
+        var since = Number(localDatabase.get(options.bookId, CE_TOC_TABLE + '_wait', ceKey(missing[w], sig)) || 0);
+        (now - since < 70000 ? waiting : own).push(missing[w]);
+    }
+    missing = own;
+    if (missing.length) {
+        if (missing.length < CE_TOC_BATCH) {
+            var more = ceTocNeighbours(missing[missing.length - 1]);
+            for (var m = 0; m < more.length && missing.length < CE_TOC_BATCH; m++)
+                if (!seen[more[m]] && !localDatabase.get(options.bookId, CE_TOC_TABLE, ceKey(more[m], sig))) { seen[more[m]] = true; missing.push(more[m]); }
+        }
+        for (var start = 0; start < missing.length && start < CE_TOC_BATCH * 5; start += CE_TOC_BATCH) {
+            var chunk = missing.slice(start, start + CE_TOC_BATCH);
+            try { ceTocRequest(chunk, options, sig, done); }
+            catch (e) { console.log('Không dịch được tên chương trong mục lục (' + e.message + '); giữ tiêu đề gốc.'); break; }
+        }
+    }
+    for (var tick = 0; waiting.length && tick < 60 && ceSleep(1000); tick++) {
+        var still = [];
+        for (var x = 0; x < waiting.length; x++) {
+            var got = localDatabase.get(options.bookId, CE_TOC_TABLE, ceKey(waiting[x], sig));
+            if (got) done[waiting[x]] = String(got); else still.push(waiting[x]);
+        }
+        waiting = still;
+    }
+    var out = [];
+    for (var o = 0; o < lines.length; o++) {
+        var key = lines[o].trim();
+        out.push(key && Object.prototype.hasOwnProperty.call(done, key) ? done[key] : lines[o]);
+    }
+    return ceTocNames(out.join('\n'), options);
+}
+function ceTocRequest(chunk, options, sig, done) {
+    var ctx = {}, base = options.providerCtx;
+    for (var c in base) if (Object.prototype.hasOwnProperty.call(base, c)) ctx[c] = base[c];
+    ctx.jsonMode = true; ctx.plain = false; ctx.maxTokens = 4096; ctx.timeout = 60000;
+    var stamp = String(new Date().getTime());
+    for (var p = 0; p < chunk.length; p++) try { localDatabase.upsert(options.bookId, CE_TOC_TABLE + '_wait', ceKey(chunk[p], sig), stamp); } catch (e0) {}
+    var input = chunk.join('\n'), prompt = CE_TOC_PROMPT + ceMemoryContext(input, options);
+    var result = ceProviderRequest(prompt, input, ctx, options.bookId);
+    var titles = String(result.text).replace(/\r\n?/g, '\n').split('\n'), kept = [];
+    for (var t = 0; t < titles.length; t++) if (titles[t].trim()) kept.push(titles[t].trim());
+    if (kept.length !== chunk.length) throw new Error('AI trả ' + kept.length + '/' + chunk.length + ' tiêu đề');
+    for (var i = 0; i < chunk.length; i++) {
+        var title = ceTocTitleOk(chunk[i], kept[i]);
+        if (!title) continue;
+        done[chunk[i]] = title;
+        try { localDatabase.upsert(options.bookId, CE_TOC_TABLE, ceKey(chunk[i], sig), title); } catch (e) {}
+    }
 }
 
 // "Chương 12: …" -> 12. Only Arabic numbers: they are what lets chapter n find chapter n-1's tail safely.
