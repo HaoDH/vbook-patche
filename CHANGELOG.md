@@ -1,3 +1,9 @@
+## [1.19.0](https://github.com/HaoDH/vbook-patche/compare/v1.18.0...v1.19.0) (2026-12-20)
+
+### ✨ New Features
+
+* **convert-editor:** translate Chinese chapter titles in the table of contents (1.15.0) ([c01dd43](https://github.com/HaoDH/vbook-patche/commit/c01dd435940438397a92eea2f04e8af9bb3a9978))
+
 ## [1.18.0](https://github.com/HaoDH/vbook-patche/compare/v1.17.0...v1.18.0) (2026-12-20)
 
 ### ✨ New Features
