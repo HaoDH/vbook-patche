@@ -733,7 +733,7 @@ test('shared helpers stay byte-identical with the Local extension',()=>{
     'ceStylePrompt','cePlainText','ceKey','ceCached','ceDefaultSystemPrompt','cePrompt','ceError','ceCheckOutput','ceFewShot','ceTemperature','ceSplitText',
     'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary',
     'ceParsePlain','ceSendPrompt','ceSendTermsHint','ceTts','ceNormalizeNames','ceReplaceTerm','ceHeadingNumber','ceChapterContext','ceStoreTail','ceLoadAddress','ceAddressContext','ceRememberAddress',
-    'ceLoadPeople','ceNameInText','cePeopleContext','ceRememberPerson','ceParseNameList','ceMemoryHas','ceImportNameList','ceBookExtras','ceTitleHeading','ceTocNames','ceApplyNames','cePinyinNames','ceFixPinyin','ceClearError'])
+    'ceLoadPeople','ceNameInText','cePeopleContext','ceRememberPerson','ceParseNameList','ceMemoryHas','ceImportNameList','ceBookExtras','ceTitleHeading','ceTocNames','ceApplyNames','cePinyinNames','ceFixPinyin','ceClearError','ceIsChinese','ceChineseSource','ceCheckOutput'])
     assert.equal(fn(local,name),fn(cloud,name),'diverged: '+name+' — apply the same change to both extensions');
   for(const name of ['CE_ADDRESS_TABLE','CE_ADDRESS_HINT','CE_PEOPLE_TABLE','CE_PEOPLE_HINT','CE_NAME_KINDS','CE_SAMPLE_MAX','CE_PINYIN','CE_HANVIET_RULE','CE_TERMS_MARK','CE_JSON_CONTRACT','CE_PLAIN_CONTRACT','CE_TAIL_SIZE','CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
     assert.equal(v(local,name),v(cloud,name),'diverged: '+name);
@@ -1039,4 +1039,16 @@ test('a successful chapter clears the last error shown in the AI menu',()=>{
 test('common Vietnamese words starting with x are not mistaken for pinyin',()=>{
   const h=host();h.respond=()=>'Xin lỗi. Xem kìa! Xa quá. Xong rồi. Xe đến.';run(h,'xin lỗi. xem kìa! xa quá. xong rồi. xe đến.');assert.equal(h.calls.length,1);
   const p=host();let n=0;p.respond=()=>++n===1?'Xiao Yan đi.':'Tiêu Viêm đi.';run(p,'Tiêu Viêm đi.');assert.equal(p.calls.length,2);
+});
+
+test('Chinese raw chapters are translated with the title, and long Vietnamese output is accepted',()=>{
+  const zh='第12章 萧炎\n'+'萧炎看着远方的山峰，心中充满了期待。'.repeat(40);
+  const vi='Chương 12: Tiêu Viêm\n\n'+'Tiêu Viêm nhìn về phía ngọn núi xa xa, trong lòng tràn đầy mong đợi. '.repeat(40);
+  const h=host();h.respond=()=>vi;
+  const r=h.run('translate.js',zh,'zh','qaa','chapterContent');assert.equal(r.code,0,r.data);assert.equal(r.data,vi.trim());
+  assert.equal(h.calls[0].body.messages[1].content,zh);assert.match(h.calls[0].body.messages[0].content,/NGUỒN LÀ TIẾNG TRUNG/);
+  // auto-detected without a from language; Vietnamese chapters keep the old prompt
+  const a=host();a.respond=()=>vi;assert.equal(a.run('translate.js',zh,'','qaa','chapterContent').code,0);
+  const v=host();v.respond=input=>input;run(v,'Một chương.');assert.ok(!v.calls[0].body.messages[0].content.includes('TIẾNG TRUNG'));
+  assert.ok(h.run('language.js').data.some(l=>l.id==='zh'));
 });
