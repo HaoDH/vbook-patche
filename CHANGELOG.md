@@ -1,3 +1,13 @@
+## [1.18.0](https://github.com/HaoDH/vbook-patche/compare/v1.17.0...v1.18.0) (2026-12-20)
+
+### ✨ New Features
+
+* **convert-editor:** DeepSeek only, detailed last error, vi-convert source (1.14.0, Local 1.7.1) ([7ab27ce](https://github.com/HaoDH/vbook-patche/commit/7ab27ceebc06374adfc06655e05da59d0fdcd3cf))
+
+### 🐛 Bug Fixes
+
+* **convert-editor:** never fail a finished chapter on APK lock/unlock problems ([df4f4a6](https://github.com/HaoDH/vbook-patche/commit/df4f4a679e37b902877624005bdcbcba31de2e03))
+
 ## [1.17.0](https://github.com/HaoDH/vbook-patche/compare/v1.16.0...v1.17.0) (2026-12-20)
 
 ### ✨ New Features
