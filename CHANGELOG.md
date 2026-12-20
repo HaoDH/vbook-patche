@@ -1,3 +1,9 @@
+## [1.20.1](https://github.com/HaoDH/vbook-patche/compare/v1.20.0...v1.20.1) (2026-12-20)
+
+### 🐛 Bug Fixes
+
+* **convert-editor:** retry DeepSeek 5xx/429, longer timeout, in-flight dedupe, non-fatal cache save (1.16.1) ([73f5541](https://github.com/HaoDH/vbook-patche/commit/73f5541c5312eb431e43cb983b658e014f790baa))
+
 ## [1.20.0](https://github.com/HaoDH/vbook-patche/compare/v1.19.0...v1.20.0) (2026-12-20)
 
 ### ✨ New Features
