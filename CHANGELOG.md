@@ -1,3 +1,9 @@
+## [1.17.0](https://github.com/HaoDH/vbook-patche/compare/v1.16.0...v1.17.0) (2026-12-20)
+
+### ✨ New Features
+
+* **convert-editor:** translate Chinese raw chapters, accept their longer output (1.13.0, Local 1.7.0) ([78957b4](https://github.com/HaoDH/vbook-patche/commit/78957b42890533b37569362a6e90328cea5bea84))
+
 ## [1.16.0](https://github.com/HaoDH/vbook-patche/compare/v1.15.0...v1.16.0) (2026-12-21)
 
 ### Updated App Support
