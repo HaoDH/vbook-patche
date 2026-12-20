@@ -306,7 +306,7 @@ function ceChineseSource(options, text, from) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.16.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.16.1';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -369,7 +369,8 @@ function ceCloudflareUrl() {
 function ceRequestTimeout(provider) {
     var t = parseInt(ceConfig('request_timeout', ''), 10);
     if (t > 0) return Math.min(t, 1800) * 1000;
-    return provider === 'lan' ? 600000 : 180000;
+    // DeepSeek writes a long Chinese chapter (~8k output tokens) in 2–4 minutes; cutting it at 3 minutes still bills it.
+    return provider === 'lan' ? 600000 : provider === 'deepseek' ? 300000 : 180000;
 }
 
 function ceProviderContext(modelId) {
@@ -691,15 +692,16 @@ function ceProviderRequest(prompt, text, ctx, bookId) {
         }
         var transient = response.status >= 500;
         var retry = transient || response.status === 429;
+        var statusErr = function (m, r, t) { var x = ceError(m, r, t); x.status = response.status; return x; };
         if (response.status === 429) {
             var limit = limitInfo;
             // A per-minute limit clears in seconds: wait and retry the same free source instead of paying DeepSeek.
-            if (!limit.daily) { var rate = ceError(ctx.name + ' đang giới hạn tốc độ theo phút (429).', true, false); rate.rateLimited = true; rate.retryAfter = limit.retryAfter; throw rate; }
+            if (!limit.daily) { var rate = statusErr(ctx.name + ' đang giới hạn tốc độ theo phút (429).', true, false); rate.rateLimited = true; rate.retryAfter = limit.retryAfter; throw rate; }
         }
         var messages = {401:'API key ' + ctx.name + ' không hợp lệ (kiểm tra lại key trong cài đặt).',402:'Tài khoản ' + ctx.name + ' không đủ số dư.',
             403:ctx.name + ' từ chối yêu cầu (key không có quyền hoặc sai cấu hình).',429:ctx.name + ' đang giới hạn tốc độ hoặc đã hết hạn mức miễn phí.',
             503:ctx.name + ' đang quá tải (thử lại).'};
-        throw ceError(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry, transient);
+        throw statusErr(messages[response.status] || (ctx.name + ' báo lỗi HTTP ' + response.status + '.'), retry, transient);
     }
     try { return ceParseReply(result, text, ctx); }
     catch (bad) { ceUsageReject(entry, bad.truncated ? 'truncated' : 'bad'); throw bad; }
@@ -955,7 +957,8 @@ function ceChapterRequest(text, options, context) {
     if (context) prompt += '\nNGỮ CẢNH NGAY TRƯỚC (đã biên tập, chỉ để giữ mạch tên/xưng hô; KHÔNG biên tập lại, KHÔNG đưa vào kết quả):\n' + context;
     // Free providers hiccup (503 high-demand) far more than they truly run out, so retry the chosen source a few times
     // before ever paying DeepSeek. DeepSeek itself gets one attempt to keep its single-call, no-double-billing contract.
-    var attempts = primary.provider === 'deepseek' ? 1 : 3, rateWaits = 0, lastErr;
+    // An HTTP 5xx/429 answer is not billed, so DeepSeek gets one more try for those (busy servers at peak hours).
+    var attempts = primary.provider === 'deepseek' ? 2 : 3, rateWaits = 0, lastErr;
     for (var i = 0; i < attempts; i++) {
         try { return ceProviderRequest(prompt, text, primary, options.bookId); }
         catch (e) {
@@ -969,6 +972,7 @@ function ceChapterRequest(text, options, context) {
                 if (ceSleep(wait * 1000)) { rateWaits++; i--; console.log('Nguồn ' + primary.name + ' giới hạn theo phút; chờ ' + wait + ' giây rồi thử lại.'); continue; }
                 break;
             }
+            if (primary.provider === 'deepseek' && !(e.transient && e.status >= 500) && !e.rateLimited) break;
             if (e.transient && i < attempts - 1) {
                 // Back off 2s, 5s so a busy server gets room before the next attempt.
                 ceSleep(i === 0 ? 2000 : 5000);
@@ -1052,7 +1056,12 @@ function ceEdit(value, options, force) {
     if (!text) return '';
     var cached = ceCached(text, options);
     if (!force && cached !== null) return ceTts(ceTitleHeading(text, cached, options));
-    var token = ceAcquire(options, text);
+    var token = ceAcquire(options, text), flight = null;
+    if (token === null && !force) {
+        var waited = ceWaitInFlight(text, options);
+        if (waited !== null) return ceTts(ceTitleHeading(text, waited, options));
+        flight = ceMarkInFlight(text, options);
+    }
     try {
         cached = ceCached(text, options);
         if (!force && cached !== null) return ceTts(ceTitleHeading(text, cached, options));
@@ -1071,17 +1080,45 @@ function ceEdit(value, options, force) {
         return ceTts(result.text);
     } finally {
         ceRelease(token);
+        if (flight) try { localDatabase.upsert(options.bookId, 'ce_runtime', flight, ''); } catch (e4) {}
     }
+}
+
+// Without the APK lock (stock app, or an install the APK does not know), the reader can ask for the same chapter two or
+// three times at once. The first call marks the chapter as in flight; the others wait for its result (up to the request
+// timeout) instead of paying DeepSeek again. A stale mark (crash, kill) expires after the timeout.
+function ceFlightKey(text, options) { return 'flight_' + ceKey(text, options.signature); }
+function ceWaitInFlight(text, options) {
+    if (!options.bookId) return null;
+    var limit = (options.providerCtx && options.providerCtx.timeout || 180000) + 15000, start = new Date().getTime();
+    var since = Number(localDatabase.get(options.bookId, 'ce_runtime', ceFlightKey(text, options)) || 0);
+    if (!since || start - since > limit) return null;
+    console.log('Chương này đang được biên tập ở lượt khác; chờ kết quả thay vì gọi AI lần nữa.');
+    while (new Date().getTime() - since < limit) {
+        if (!ceSleep(2000)) return null;
+        var cached = ceCached(text, options);
+        if (cached !== null) return cached;
+        if (!Number(localDatabase.get(options.bookId, 'ce_runtime', ceFlightKey(text, options)) || 0)) return ceCached(text, options);
+    }
+    return null;
+}
+function ceMarkInFlight(text, options) {
+    if (!options.bookId) return null;
+    try { localDatabase.upsert(options.bookId, 'ce_runtime', ceFlightKey(text, options), String(new Date().getTime())); return ceFlightKey(text, options); }
+    catch (e) { return null; }
 }
 
 // Store one finished chapter: cache row, learned names and the tail used as context for the next chapter.
 function ceSaveEdit(text, result, options, number) {
     if (options.bookId) {
-        var saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature), ceCacheRow(text, options, result.text));
-        if (saved === false) throw new Error('Không lưu được bộ nhớ nguyên chương trên máy.');
+        // A chapter DeepSeek already wrote is shown even when the device cannot store it; it is only paid again next read.
+        var saved;
+        try { saved = localDatabase.upsert(options.bookId, CE_TABLE, ceKey(text, options.signature), ceCacheRow(text, options, result.text)); }
+        catch (e) { saved = false; }
+        if (saved === false) console.log('Không lưu được chương đã biên tập trên máy; vẫn hiển thị bản biên tập.');
     }
-    ceRemember(result.terms, text, result.text, options);
-    ceStoreTail(options, number, result.text);
+    try { ceRemember(result.terms, text, result.text, options); } catch (e2) { console.log('Không lưu được tên mới vào bộ nhớ (' + e2.message + ').'); }
+    try { ceStoreTail(options, number, result.text); } catch (e3) {}
 }
 
 // With edit_titles on, the AI's first line replaces the source title only when it is still a chapter title with the same
