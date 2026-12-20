@@ -731,7 +731,19 @@ test('Chinese detail text is translated once and cached; Vietnamese text, no key
   const nokey=host({api_key:''});assert.equal(nokey.run('translate.js','陈不语','zh','qaa','detail').data,'陈不语');assert.equal(nokey.calls.length,0);
   const off=host({detail_translate:'false'});assert.equal(off.run('translate.js','陈不语','zh','qaa','detail').data,'陈不语');assert.equal(off.calls.length,0);
   const http=host();http.status=500;http.errorBody='{}';const r=http.run('translate.js','陈不语','zh','qaa','detail');assert.equal(r.code,0);assert.equal(r.data,'陈不语');
-  assert.equal(host().run('translate.js','x','zh','qaa','discovery').data,'x');
+});
+
+// ---- 1.17.0: Chinese discovery lists ----
+test('Chinese discovery lines are translated in one call, cached app-wide; Vietnamese and failures stay as is',()=>{
+  const h=host();h.book='';const map={'开局镇压长公主':'Khai cục trấn áp trưởng công chúa','玄幻':'Huyền huyễn'};
+  h.respond=input=>input.split('\n').map(l=>map[l]).join('\n');
+  assert.equal(h.run('translate.js','开局镇压长公主\n玄幻\nĐô thị','zh','qaa','discovery').data,'Khai cục trấn áp trưởng công chúa\nHuyền huyễn\nĐô thị');
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0].body.messages[1].content,'开局镇压长公主\n玄幻');
+  assert.ok([...h.rows.keys()].some(k=>k.startsWith('|ce_discovery|')));
+  assert.equal(h.run('translate.js','玄幻','zh','qaa','discovery').data,'Huyền huyễn');assert.equal(h.calls.length,1);
+  assert.equal(h.run('translate.js','Truyện hay','vi','qaa','discovery').data,'Truyện hay');assert.equal(h.calls.length,1);
+  const count=host();count.respond=()=>'A\nB\nC';assert.equal(count.run('translate.js','甲\n乙','zh','qaa','discovery').data,'甲\n乙');
+  const off=host({discovery_translate:'false'});assert.equal(off.run('translate.js','甲','zh','qaa','discovery').data,'甲');assert.equal(off.calls.length,0);
 });
 
 // ---- 1.12.1: pinyin names, sticky last error ----

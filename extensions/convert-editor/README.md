@@ -1,3 +1,7 @@
+## 1.17.0
+
+- **Dịch danh sách truyện tiếng Trung ở trang khám phá/tìm kiếm**: tên truyện, tác giả, thể loại, nhãn có chữ Hán được DeepSeek dịch, tên theo âm Hán Việt, thể loại theo tên quen dùng (玄幻 → Huyền huyễn). Kết quả lưu dùng chung cho mọi truyện nên mỗi dòng chỉ tốn token một lần. Chữ tiếng Việt không gọi AI; lỗi thì giữ nguyên văn. Tắt được bằng “Dịch danh sách truyện tiếng Trung”.
+
 ## 1.16.1
 
 - **Ổn định hơn khi DeepSeek quá tải**: lỗi 5xx/429 (DeepSeek không tính phí) được thử lại 1 lần thay vì báo lỗi ngay.

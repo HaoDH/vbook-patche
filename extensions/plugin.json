@@ -8,7 +8,7 @@
     {
       "name": "DeepSeek – Biên tập truyện convert",
       "author": "HaoDH",
-      "version": 40,
+      "version": 41,
       "source": "https://api.deepseek.com",
       "description": "Biên tập/dịch truyện convert hoặc raw tiếng Trung sang văn tiếng Việt tự nhiên bằng DeepSeek. Bộ nhớ tên, giới tính/vai vế, xưng hô theo truyện; văn mẫu; thống kê chi phí và ngân sách tháng.",
       "type": "translate",

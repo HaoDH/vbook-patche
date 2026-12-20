@@ -306,7 +306,7 @@ function ceChineseSource(options, text, from) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.16.1';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.17.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -1274,6 +1274,57 @@ function ceDetailText(text, options) {
         console.log('Không dịch được thông tin truyện (' + e.message + '); giữ nguyên văn.');
         return src;
     }
+}
+
+// Discovery / search lists (source discovery: book names, authors, tags) in Chinese, translated by the AI line by line
+// (discovery_translate, cloud only). There is no book here, so results are stored app-wide (book id ''), per line, and a
+// line already being translated by another call is waited for. Vietnamese lines and any failure keep the text as is.
+var CE_DISCOVERY_TABLE = 'ce_discovery';
+var CE_DISCOVERY_PROMPT = 'Bạn dịch danh sách truyện mạng tiếng Trung (tên truyện, tác giả, thể loại, nhãn) sang tiếng Việt ngắn gọn, tự nhiên, ' +
+    'đúng cách gọi của độc giả truyện Việt. Tên truyện, tên người, địa danh, bút danh viết theo âm Hán Việt, viết hoa chữ cái đầu mỗi tiếng ' +
+    '(陈不语 -> Trần Bất Ngữ); thể loại dịch theo tên quen dùng (玄幻 -> Huyền huyễn, 都市 -> Đô thị). Không dùng pinyin. ' +
+    'Mỗi dòng đầu vào là một mục: không thêm, bỏ, gộp dòng. Trả JSON duy nhất {"text":"các dòng đã dịch, đúng thứ tự và đúng số dòng"}.';
+function ceDiscoveryText(text, options) {
+    var src = String(text || '');
+    if (!/[\u3400-\u9fff]/.test(src) || ceConfig('discovery_translate', 'true') !== 'true' || !options.providerCtx || !options.providerCtx.key) return src;
+    var lines = src.replace(/\r\n?/g, '\n').split('\n'), sig = JSON.stringify([CE_VERSION, 'disc1', options.model]), done = {}, missing = [], waiting = [];
+    var now = new Date().getTime();
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line || !/[\u3400-\u9fff]/.test(line) || Object.prototype.hasOwnProperty.call(done, line)) continue;
+        var key = ceKey(line, sig), row = localDatabase.get('', CE_DISCOVERY_TABLE, key);
+        if (row) { done[line] = String(row); continue; }
+        done[line] = null;
+        (now - Number(localDatabase.get('', CE_DISCOVERY_TABLE + '_wait', key) || 0) < 70000 ? waiting : missing).push(line);
+    }
+    for (var start = 0; start < missing.length && start < 120; start += 40) {
+        var chunk = missing.slice(start, start + 40), stamp = String(new Date().getTime());
+        for (var p = 0; p < chunk.length; p++) try { localDatabase.upsert('', CE_DISCOVERY_TABLE + '_wait', ceKey(chunk[p], sig), stamp); } catch (e0) {}
+        try {
+            var ctx = {}, base = options.providerCtx;
+            for (var c in base) if (Object.prototype.hasOwnProperty.call(base, c)) ctx[c] = base[c];
+            ctx.jsonMode = true; ctx.plain = false; ctx.maxTokens = 4096; ctx.timeout = 60000;
+            var input = chunk.join('\n'), out = String(ceProviderRequest(CE_DISCOVERY_PROMPT, input, ctx, '').text).replace(/\r\n?/g, '\n').split('\n'), kept = [];
+            for (var t = 0; t < out.length; t++) if (out[t].trim()) kept.push(out[t].trim());
+            if (kept.length !== chunk.length) throw new Error('AI trả ' + kept.length + '/' + chunk.length + ' dòng');
+            for (var k = 0; k < chunk.length; k++) {
+                if (kept[k].length > Math.max(200, chunk[k].length * 8)) continue;
+                done[chunk[k]] = kept[k];
+                try { localDatabase.upsert('', CE_DISCOVERY_TABLE, ceKey(chunk[k], sig), kept[k]); } catch (e1) {}
+            }
+        } catch (e) { console.log('Không dịch được danh sách truyện (' + e.message + '); giữ nguyên văn.'); break; }
+    }
+    for (var tick = 0; waiting.length && tick < 60 && ceSleep(1000); tick++) {
+        var still = [];
+        for (var w = 0; w < waiting.length; w++) {
+            var got = localDatabase.get('', CE_DISCOVERY_TABLE, ceKey(waiting[w], sig));
+            if (got) done[waiting[w]] = String(got); else still.push(waiting[w]);
+        }
+        waiting = still;
+    }
+    var result = [];
+    for (var o = 0; o < lines.length; o++) { var l = lines[o].trim(); result.push(l && done[l] ? done[l] : lines[o]); }
+    return result.join('\n');
 }
 
 // "Chương 12: …" -> 12. Only Arabic numbers: they are what lets chapter n find chapter n-1's tail safely.
