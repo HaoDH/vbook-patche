@@ -285,7 +285,7 @@ function ceBookExtras(options, id) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.6.1';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.6.2';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -661,10 +661,11 @@ var CE_JSON_CONTRACT = 'Trả JSON duy nhất {"text":"toàn bộ chương đã 
 var CE_PLAIN_CONTRACT = 'Chỉ trả toàn văn chương đã biên tập, xuống dòng tự do; không lời dẫn, không tiêu đề phụ, không đánh ID, không HTML/Markdown/giải thích.';
 var CE_ADDRESS_HINT = ' Có thể thêm tối đa 4 mục ["address","người nói","người nghe","cách xưng – gọi"] cho cặp nhân vật nói chuyện trực tiếp trong chương, vd ["address","Lâm Động","Tiêu Viêm","ta – ngươi"]; tên viết như trong bản biên tập.';
 var CE_PEOPLE_HINT = ' Có thể thêm tối đa 4 mục ["person","Tên","nam|nữ","vai vế ngắn"] cho nhân vật mà chương cho biết rõ giới tính hoặc vai vế, vd ["person","Lâm Thanh","nữ","sư tỷ của Tiêu Viêm"]; không rõ thì bỏ trống, không đoán.';
-// Pinyin left in the edit ("Shen đại ca" for "Thẩm đại ca"): ASCII words that are pinyin-only spellings (zh/sh/j/z/x,
+// Pinyin left in the edit ("Shen đại ca" for "Thẩm đại ca"): ASCII words that are pinyin-only spellings (zh/sh/j/z, x only
+// as xia/xie/xiu/xio/xing/xue/xuan/xun so Vietnamese Xin, Xem, Xa, Xong never match,
 // q not before u, or endings like eng/ian/iao/uo/ou/ei) and do not occur in the convert text. Such names are never
 // learned, old memory rows that map to them are ignored, and one targeted fix-up call replaces them (fix_pinyin).
-var CE_PINYIN = /^(?:(?:zh|sh|j|z|x|q(?!u))[a-z]*|[bcdfghklmnprstwy]?h?[a-z]*(?:eng|iang|iao|ian|uo|ou|ei))$/i;
+var CE_PINYIN = /^(?:(?:zh|sh|j|z|x(?:ia|ie|iu|io|ing|ue|uan|un)|q(?!u))[a-z]*|[bcdfghklmnprstwy]?h?[a-z]*(?:eng|iang|iao|ian|uo|ou|ei))$/i;
 function cePinyinNames(text, source) {
     var out = [], words = String(text || '').match(/[A-Za-z]{2,}/g) || [];
     for (var i = 0; i < words.length; i++) {
