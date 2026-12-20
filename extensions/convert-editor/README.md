@@ -1,3 +1,8 @@
+## 1.12.1
+
+- **Sửa tên bị đổi sang pinyin**: AI đôi khi viết tên theo phiên âm (vd “Shen đại ca” thay cho “Thẩm đại ca”). Prompt giờ dặn rõ giữ tên Hán Việt. Nếu kết quả vẫn còn tên kiểu Shen, Zhang, Xiao mà bản convert không có, extension gọi thêm 1 lượt ngắn để thay bằng tên trong bản convert. Tên pinyin không còn được học vào bộ nhớ, và mục cũ lỡ lưu dạng pinyin bị bỏ qua.
+- **Hết báo lỗi cũ sau khi dịch thành công**: dòng “Lỗi gần nhất” trong menu AI được xóa khi một chương biên tập xong, thay vì giữ mãi lỗi của lần trước.
+
 ## Nâng cấp 1.12.0 (chất lượng bản dịch)
 
 Không cần gỡ extension; cache, API key và bộ nhớ tên được giữ nguyên. Chương đã lưu chỉ biên tập lại khi bạn đặt văn mẫu hoặc bật sửa tiêu đề.

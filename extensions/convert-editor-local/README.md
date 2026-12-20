@@ -1,3 +1,8 @@
+## 1.12.1
+
+- **Sửa tên bị đổi sang pinyin**: AI đôi khi viết tên theo phiên âm (vd “Shen đại ca” thay cho “Thẩm đại ca”). Prompt giờ dặn rõ giữ tên Hán Việt. Nếu kết quả vẫn còn tên kiểu Shen, Zhang, Xiao mà bản convert không có, extension gọi thêm 1 lượt ngắn để thay bằng tên trong bản convert. Tên pinyin không còn được học vào bộ nhớ, và mục cũ lỡ lưu dạng pinyin bị bỏ qua.
+- **Hết báo lỗi cũ sau khi dịch thành công**: dòng “Lỗi gần nhất” trong menu AI được xóa khi một chương biên tập xong, thay vì giữ mãi lỗi của lần trước.
+
 ## Nâng cấp 1.6.0 (chất lượng bản dịch)
 
 Các tính năng giống bản cloud 1.12.0: hành động **Nhập danh sách tên** (từ danh sách bạn dán và từ điển Names của vBook), bộ nhớ giới tính và vai vế nhân vật, văn mẫu riêng cho từng truyện, tùy chọn biên tập cả tiêu đề chương (tắt mặc định) và chuẩn hóa tên trong mục lục mà không gọi AI.

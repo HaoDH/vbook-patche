@@ -733,9 +733,9 @@ test('shared helpers stay byte-identical with the Local extension',()=>{
     'ceStylePrompt','cePlainText','ceKey','ceCached','ceDefaultSystemPrompt','cePrompt','ceError','ceCheckOutput','ceFewShot','ceTemperature','ceSplitText',
     'ceAcquire','ceRowHash','ceCacheRow','ceCached','ceClearCache','ceChapterHeading','ceKeepHeading','ceNativeMenuSupported','ceRecordError','ceLastErrorSummary',
     'ceParsePlain','ceSendPrompt','ceSendTermsHint','ceTts','ceNormalizeNames','ceReplaceTerm','ceHeadingNumber','ceChapterContext','ceStoreTail','ceLoadAddress','ceAddressContext','ceRememberAddress',
-    'ceLoadPeople','ceNameInText','cePeopleContext','ceRememberPerson','ceParseNameList','ceMemoryHas','ceImportNameList','ceBookExtras','ceTitleHeading','ceTocNames','ceApplyNames'])
+    'ceLoadPeople','ceNameInText','cePeopleContext','ceRememberPerson','ceParseNameList','ceMemoryHas','ceImportNameList','ceBookExtras','ceTitleHeading','ceTocNames','ceApplyNames','cePinyinNames','ceFixPinyin','ceClearError'])
     assert.equal(fn(local,name),fn(cloud,name),'diverged: '+name+' — apply the same change to both extensions');
-  for(const name of ['CE_ADDRESS_TABLE','CE_ADDRESS_HINT','CE_PEOPLE_TABLE','CE_PEOPLE_HINT','CE_NAME_KINDS','CE_SAMPLE_MAX','CE_TERMS_MARK','CE_JSON_CONTRACT','CE_PLAIN_CONTRACT','CE_TAIL_SIZE','CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
+  for(const name of ['CE_ADDRESS_TABLE','CE_ADDRESS_HINT','CE_PEOPLE_TABLE','CE_PEOPLE_HINT','CE_NAME_KINDS','CE_SAMPLE_MAX','CE_PINYIN','CE_HANVIET_RULE','CE_TERMS_MARK','CE_JSON_CONTRACT','CE_PLAIN_CONTRACT','CE_TAIL_SIZE','CE_MEMORY_TABLES','CE_STYLES','CE_STYLE_NAMES','CE_NUMBER_WORDS','CE_HEADING','CE_FEW_SHOT','CE_SMALL_MODEL_PROVIDERS'])
     assert.equal(v(local,name),v(cloud,name),'diverged: '+name);
 });
 
@@ -1009,4 +1009,29 @@ test('table of contents gets remembered names without an AI call',()=>{
   assert.equal(h.run('translate.js','Chương 1: Lâm động xuất quan, luyện đấu khí','vi','qaa','tableOfContent').data,'Chương 1: Lâm Động xuất quan, luyện đấu khí');
   assert.equal(h.calls.length,0);
   h.settings.toc_names='false';assert.equal(h.run('translate.js','Chương 1: Lâm động','vi','qaa','tableOfContent').data,'Chương 1: Lâm động');
+});
+
+// ---- 1.12.1: pinyin names, sticky last error ----
+test('pinyin names absent from the convert text get one fix-up call and are never learned',()=>{
+  const h=host();let n=0;
+  h.rawContent=undefined;h.respond=input=>{n++;return n===1?'“Shen đại ca, việc lớn là gì?” Sở Uyên hỏi.':'“Thẩm đại ca, việc lớn là gì?” Sở Uyên hỏi.';};
+  h.terms=[['character','Thẩm','Shen']];
+  const src='“Thẩm đại ca, việc lớn là cái gì?” Sở Uyên hỏi.';
+  assert.equal(run(h,src).data,'“Thẩm đại ca, việc lớn là gì?” Sở Uyên hỏi.');assert.equal(h.calls.length,2);
+  assert.match(h.calls[0].body.messages[0].content,/không đổi sang phiên âm pinyin/);
+  assert.match(h.calls[1].body.messages[0].content,/pinyin: Shen/);
+  assert.equal(h.rows.get('book-1|ce_characters|Thẩm'),undefined);
+  // no pinyin, or pinyin already in the source: no extra call
+  const ok=host();ok.respond=input=>input;run(ok,'Xuân Quân gặp Zhang Wei.');assert.equal(ok.calls.length,1);
+  // an old memory row mapping to pinyin is ignored
+  const old=host();old.rows.set('book-1|ce_characters|Thẩm','Shen');old.respond=input=>input;run(old,'Thẩm đi.');
+  assert.ok(!old.calls[0].body.messages[0].content.includes('Thẩm => Shen'));
+  const off=host({fix_pinyin:'false'});off.respond=()=>'Shen đi.';run(off,'Thẩm đi.');assert.equal(off.calls.length,1);
+});
+
+test('a successful chapter clears the last error shown in the AI menu',()=>{
+  const h=host();h.status=500;h.errorBody='{}';h.settings.fallback_deepseek='false';h.settings.free_chain='false';
+  assert.equal(run(h,'Một.').code,1);assert.ok(h.rows.get('book-1|ce_runtime|last_error'));
+  h.status=200;h.errorBody=undefined;h.respond=input=>input;assert.equal(run(h,'Hai.').code,0);
+  assert.equal(h.rows.get('book-1|ce_runtime|last_error'),'');
 });
