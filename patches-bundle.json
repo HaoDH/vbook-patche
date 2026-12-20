@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-20T17:58:24",
-  "description": "## [1.20.1](https://github.com/HaoDH/vbook-patche/compare/v1.20.0...v1.20.1) (2026-12-20)\n\n### 🐛 Bug Fixes\n\n* **convert-editor:** retry DeepSeek 5xx/429, longer timeout, in-flight dedupe, non-fatal cache save (1.16.1) ([73f5541](https://github.com/HaoDH/vbook-patche/commit/73f5541c5312eb431e43cb983b658e014f790baa))",
-  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.20.1/patches-1.20.1.mpp",
+  "created_at": "2026-12-20T18:05:44",
+  "description": "## [1.21.0](https://github.com/HaoDH/vbook-patche/compare/v1.20.1...v1.21.0) (2026-12-20)\n\n### ✨ New Features\n\n* **convert-editor:** translate Chinese discovery lists (1.17.0) ([a55ef7a](https://github.com/HaoDH/vbook-patche/commit/a55ef7a5f6d49d5d1be7eb34594b697a74fda081))",
+  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.21.0/patches-1.21.0.mpp",
   "signature_download_url": "",
-  "version": "1.20.1"
+  "version": "1.21.0"
 }

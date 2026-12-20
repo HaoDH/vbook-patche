@@ -1,3 +1,9 @@
+## [1.21.0](https://github.com/HaoDH/vbook-patche/compare/v1.20.1...v1.21.0) (2026-12-20)
+
+### ✨ New Features
+
+* **convert-editor:** translate Chinese discovery lists (1.17.0) ([a55ef7a](https://github.com/HaoDH/vbook-patche/commit/a55ef7a5f6d49d5d1be7eb34594b697a74fda081))
+
 ## [1.20.1](https://github.com/HaoDH/vbook-patche/compare/v1.20.0...v1.20.1) (2026-12-20)
 
 ### 🐛 Bug Fixes
