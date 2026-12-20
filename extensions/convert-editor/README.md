@@ -1,3 +1,9 @@
+## 1.14.0
+
+- **Chỉ còn DeepSeek**: bỏ Gemini, OpenRouter, Groq, Cloudflare, Tùy chỉnh và PC LAN cùng các công tắc liên quan (cho phép nguồn trả phí, dự phòng, chuỗi nguồn miễn phí). Bộ chọn model chỉ còn DeepSeek Flash và DeepSeek V4 Pro. Ai đang chọn model khác sẽ tự chuyển sang DeepSeek Flash. Cache DeepSeek cũ được giữ nguyên.
+- **Lỗi gần nhất có chi tiết**: màn thống kê và menu AI hiện nội dung lỗi thật kèm thời gian. Thông báo “Biên tập AI chưa thành công” của APK không cho biết lý do, nên muốn biết vì sao thì xem ở đây.
+- Thêm ngôn ngữ nguồn “Việt Convert” (vi-convert) theo chuẩn mới của vBook.
+
 ## 1.13.0
 
 - **Dịch thẳng từ tiếng Trung (raw)**: thêm ngôn ngữ nguồn “Tiếng Trung (raw)”. Extension cũng tự nhận ra chương chủ yếu là chữ Hán. Chương tiếng Trung được dịch hẳn sang tiếng Việt tự nhiên, tên riêng theo âm Hán Việt, dịch cả tiêu đề chương.

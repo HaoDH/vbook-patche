@@ -10,7 +10,7 @@ function execute() {
     }
     var config = {
         prepare_count:{title:'Số chương kế tiếp cần chuẩn bị',subtitle:'1–10, mặc định 3. Dùng trong hành động Chuẩn bị N chương kế tiếp; bắt đầu sau chương đang đọc, chỉ dùng chương đã tải. Không tự chạy nền.',default:'3',mode:'input',format:'number'},
-        api_key:{title:'DeepSeek API key',subtitle:'Dùng khi chọn model DeepSeek, và là nguồn dự phòng khi nguồn miễn phí hết hạn mức. Chỉ gọi api.deepseek.com. Không chia sẻ khóa API.',default:'',mode:'input',format:'text'},
+        api_key:{title:'DeepSeek API key',subtitle:'Bắt buộc. Lấy tại platform.deepseek.com/api_keys. Chỉ gọi api.deepseek.com. Không chia sẻ khóa API.',default:'',mode:'input',format:'text'},
         fallback_deepseek:{title:'Tự chuyển sang DeepSeek khi nguồn free hết hạn mức',subtitle:'Tắt mặc định. Khi bật cùng Cho phép nguồn có thể tính phí và có DeepSeek key: có thể dùng DeepSeek Flash nếu nguồn chính hết hạn mức ngày/quá tải hoặc trả kết quả lỗi/bị cắt. Giới hạn theo phút được chờ rồi thử lại trên cùng nguồn. Thiếu khóa/endpoint/model và lỗi HTTP 401/402/403 báo trực tiếp, không chuyển DeepSeek. Mỗi lượt dự phòng có thể tính phí.',default:'false',mode:'toggle'},
         allow_paid:{title:'Cho phép nguồn có thể tính phí',subtitle:'Tắt mặc định: chặn DeepSeek, tùy chỉnh và OpenRouter không có đuôi :free. Dự phòng cần bật riêng. Gemini/Groq/Cloudflare phụ thuộc gói tài khoản của bạn; không bảo đảm hóa đơn 0.',default:'false',mode:'toggle'},
         monthly_budget_usd:{title:'Ngân sách DeepSeek mỗi tháng (USD)',subtitle:'0 = không giới hạn. Ví dụ 1 hoặc 0.5. Trước mỗi lượt DeepSeek, so với chi phí ước tính tháng này theo bảng giá; chạm mức thì dừng và báo lỗi, không gọi thêm. Là ước tính, không phải hóa đơn.',default:'0',mode:'input',format:'text'},
@@ -95,5 +95,10 @@ function execute() {
             delete config['memory_revision_' + id];
         }
     }
+    // DeepSeek-only build: the other sources and their fallback/free-chain switches are hidden.
+    var notDeepSeek = ['fallback_deepseek','allow_paid','free_chain','free_chain_order','few_shot','reasoning_effort',
+        'gemini_api_key','openrouter_api_key','openrouter_model','groq_api_key','groq_model','cloudflare_account_id','cloudflare_api_key','cloudflare_model',
+        'custom_base_url','custom_api_key','custom_model','custom_json_mode','lan_base_url','lan_api_key','lan_model','lan_json_mode'];
+    for (var x = 0; x < notDeepSeek.length; x++) delete config[notDeepSeek[x]];
     return Response.success(config);
 }

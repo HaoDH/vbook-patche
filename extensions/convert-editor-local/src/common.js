@@ -307,7 +307,7 @@ function ceChineseSource(options, text, from) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.7.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.7.1';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -933,12 +933,12 @@ function ceRecordError(error) {
     else if (/429|quota|hạn mức|giới hạn/.test(message)) category='Đã chạm hạn mức AI; kiểm tra nguồn hoặc giới hạn cục bộ.';
     else if (/timeout|timed out|thời gian|kết nối/.test(message)) category='Không kết nối được hoặc quá thời gian chờ.';
     else if (/json|bị cắt|quá ngắn|rỗng/.test(message)) category='AI trả kết quả không hợp lệ hoặc chưa đầy đủ.';
-    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category})); } catch(ignored) {}
+    try { var book=ceBook(); if(book && book.id)localDatabase.upsert(String(book.id),'ce_runtime','last_error',JSON.stringify({at:new Date().getTime(),category:category,message:String(error && error.message || error).substring(0,300)})); } catch(ignored) {}
 }
 function ceLastErrorSummary() {
     try { var book=ceBook(),raw=book && book.id && localDatabase.get(String(book.id),'ce_runtime','last_error'),row=raw && JSON.parse(raw);
         if(raw==='')return 'Lỗi gần nhất: không có, chương gần nhất đã biên tập thành công.';
-        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category;
+        if(row && typeof row.category==='string')return 'Lỗi gần nhất: '+row.category+(row.message?' Chi tiết: '+row.message:'')+(row.at?' ('+new Date(row.at).toLocaleString()+')':'');
     } catch(ignored) {}
     return 'Lỗi gần nhất: chưa ghi nhận từ bản cập nhật này.';
 }

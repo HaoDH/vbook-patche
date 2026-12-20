@@ -1,3 +1,7 @@
+## 1.7.1
+
+- Dòng “Lỗi gần nhất” hiện nội dung lỗi thật kèm thời gian. Thêm ngôn ngữ nguồn “Việt Convert” (vi-convert).
+
 ## 1.13.0
 
 - **Dịch thẳng từ tiếng Trung (raw)**: thêm ngôn ngữ nguồn “Tiếng Trung (raw)”. Extension cũng tự nhận ra chương chủ yếu là chữ Hán. Chương tiếng Trung được dịch hẳn sang tiếng Việt tự nhiên, tên riêng theo âm Hán Việt, dịch cả tiêu đề chương.
