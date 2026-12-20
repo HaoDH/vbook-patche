@@ -25,6 +25,7 @@ def group(name,sources,classes):
  for cls in classes:run(java/'java.exe','-cp',str(target)+';'+str(android),cls)
 t=S/'tests';j=S/'java/haodh';common=[t/'android/os/Handler.java',t/'android/os/Looper.java']
 group('speech',[j/'SpeechText.java',t/'SpeechTextTest.java'],['SpeechTextTest'])
+group('speechprefetch',[j/'SpeechPrefetch.java',t/'speech-prefetch/haodh/NativeAiQueue.java',t/'speech-prefetch/SpeechPrefetchTest.java'],['SpeechPrefetchTest'])
 
 group('anchor',[j/'ReaderAnchor.java',j/'ReaderCold.java',t/'AnchorTest.java',t/'ReaderAnchorTest.java'],['AnchorTest','haodh.ReaderAnchorTest'])
 group('ui',[j/'QueueUi.java',t/'haodh/NativeAiQueue.java',t/'haodh/NativeAiActions.java',t/'f5c.java',*common,t/'QueueUiTest.java',t/'StatusTest.java',t/'MenuActionTest.java'],['QueueUiTest','StatusTest','MenuActionTest'])

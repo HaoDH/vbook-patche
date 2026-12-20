@@ -1,3 +1,11 @@
+# vBook 1.3.2 AI11.2 — tự chuẩn bị chương kế khi nghe TTS
+
+Khi TTS bắt đầu nạp một chương, app gọi hàng đợi AI có sẵn (NativeAiQueue) để chuẩn bị N chương tiếp theo, kể cả khi trang đọc không lật theo (tắt màn hình, app chạy nền). Điểm nối duy nhất là lần vào đầu của `aij.b` (không chạy lại khi coroutine resume): `haodh/SpeechPrefetch.chapter(ks2, index)`. Helper tìm chương trong mục lục của trang đọc đang mở (so `ks2` hoặc cùng id/path) rồi gọi `NativeAiQueue.navigate`; chương không có trong mục lục (sách khác) bị bỏ qua.
+
+Dùng nguyên cài đặt hàng đợi hiện có: bật/tắt, số chương (1–5), chỉ Wi‑Fi, tạm dừng; mặc định vẫn tắt. Bản dịch được lưu vào kho chương như khi lật trang, nên TTS đọc thẳng bản đã lưu. Khi đóng hẳn trang đọc, hàng đợi dừng như trước (hàng đợi thuộc về trang đọc).
+
+Kiểm tra trên máy Linux: nhóm `speechprefetch` mới (đúng chương, cờ tải khác, gợi ý index sai, sách khác, không có trang đọc) và toàn bộ nhóm host AI11 đạt; source-check 8.634 tham chiếu không thiếu, 26 hợp đồng reflection (thêm `ks2.c()/g()`). Dựng thử APK chưa ký từ gốc 1.3.2 ARM64 (SHA512 khớp): so với APK AI11.1 đã phát hành, lớp gốc chỉ khác `aij.smali` (một lệnh gọi) và thêm helper `SpeechPrefetch`. Chưa ký, chưa thử trên điện thoại; payload Morphe chưa tạo lại (cần chạy `morphe/build.ps1` trên PC vì hash guard phụ thuộc bản dexlib2 của Morphe).
+
 # vBook 1.3.2 AI11.1 — sửa TTS đọc lặp tên chương
 
 Sửa nhánh TTS lấy bản dịch đã lưu: app trước đây thêm tiêu đề vào nội dung vốn đã chứa tiêu đề do extension giữ lại. Chỉ loại các dòng tiêu đề trùng hoàn toàn ở đầu nội dung trước khi ghép cho TTS (chuẩn hóa Unicode, chữ hoa/thường và khoảng trắng). Giữ câu văn, tên chương khác và tiêu đề nằm giữa nội dung. Không sửa kho chương, tên chương trong mục lục, trang đọc hay cấu hình extension.
