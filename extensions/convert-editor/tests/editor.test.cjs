@@ -1035,3 +1035,8 @@ test('a successful chapter clears the last error shown in the AI menu',()=>{
   h.status=200;h.errorBody=undefined;h.respond=input=>input;assert.equal(run(h,'Hai.').code,0);
   assert.equal(h.rows.get('book-1|ce_runtime|last_error'),'');
 });
+
+test('common Vietnamese words starting with x are not mistaken for pinyin',()=>{
+  const h=host();h.respond=()=>'Xin lỗi. Xem kìa! Xa quá. Xong rồi. Xe đến.';run(h,'xin lỗi. xem kìa! xa quá. xong rồi. xe đến.');assert.equal(h.calls.length,1);
+  const p=host();let n=0;p.respond=()=>++n===1?'Xiao Yan đi.':'Tiêu Viêm đi.';run(p,'Tiêu Viêm đi.');assert.equal(p.calls.length,2);
+});

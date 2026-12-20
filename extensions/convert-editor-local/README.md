@@ -1,3 +1,7 @@
+## 1.12.2
+
+- Sửa nhận nhầm từ tiếng Việt bắt đầu bằng X (Xin, Xem, Xa, Xong, Xe…) là tên pinyin. Bản 1.12.1 vì thế gọi AI thêm 1 lượt cho gần như mọi chương, làm chương dịch lâu gấp đôi và dễ quá thời gian chờ hoặc chạm hạn mức.
+
 ## 1.12.1
 
 - **Sửa tên bị đổi sang pinyin**: AI đôi khi viết tên theo phiên âm (vd “Shen đại ca” thay cho “Thẩm đại ca”). Prompt giờ dặn rõ giữ tên Hán Việt. Nếu kết quả vẫn còn tên kiểu Shen, Zhang, Xiao mà bản convert không có, extension gọi thêm 1 lượt ngắn để thay bằng tên trong bản convert. Tên pinyin không còn được học vào bộ nhớ, và mục cũ lỡ lưu dạng pinyin bị bỏ qua.
