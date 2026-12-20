@@ -1,3 +1,7 @@
+## 1.16.0
+
+- **Dịch trang chi tiết truyện tiếng Trung**: tên truyện, tác giả, giới thiệu, truyện gợi ý và bình luận có chữ Hán được DeepSeek dịch sang tiếng Việt, tên theo âm Hán Việt (陈不语 → Trần Bất Ngữ). Mỗi đoạn lưu lại nên chỉ tốn token một lần. Chữ đã là tiếng Việt không gọi AI; lỗi thì giữ nguyên văn. Tắt được bằng “Dịch tên truyện, tác giả, giới thiệu tiếng Trung”.
+
 ## 1.15.0
 
 - **Dịch tên chương tiếng Trung trong danh mục**: trước đây danh mục chỉ thay tên nhân vật theo bộ nhớ, nên truyện raw tiếng Trung vẫn hiện “第1章 …” dù nội dung đã dịch. Giờ tên chương có chữ Hán được DeepSeek dịch theo lô khoảng 40 tên một lượt (lô đầu tự lấy thêm các chương kế tiếp), lưu lại từng tên nên mỗi tên chỉ tốn token một lần. Tên dịch phải giữ đúng số chương, không thì giữ tên gốc. Tắt được bằng “Dịch tên chương trong mục lục”.
