@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-20T17:45:07",
-  "description": "## [1.19.0](https://github.com/HaoDH/vbook-patche/compare/v1.18.0...v1.19.0) (2026-12-20)\n\n### ✨ New Features\n\n* **convert-editor:** translate Chinese chapter titles in the table of contents (1.15.0) ([c01dd43](https://github.com/HaoDH/vbook-patche/commit/c01dd435940438397a92eea2f04e8af9bb3a9978))",
-  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.19.0/patches-1.19.0.mpp",
+  "created_at": "2026-12-20T17:47:08",
+  "description": "## [1.20.0](https://github.com/HaoDH/vbook-patche/compare/v1.19.0...v1.20.0) (2026-12-20)\n\n### ✨ New Features\n\n* **convert-editor:** translate the Chinese detail page (1.16.0) ([3edf4bd](https://github.com/HaoDH/vbook-patche/commit/3edf4bdf68617b32cc47e9fd8dbb69bc2367632e))",
+  "download_url": "https://github.com/HaoDH/vbook-patche/releases/download/v1.20.0/patches-1.20.0.mpp",
   "signature_download_url": "",
-  "version": "1.19.0"
+  "version": "1.20.0"
 }

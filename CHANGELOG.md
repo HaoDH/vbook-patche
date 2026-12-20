@@ -1,3 +1,9 @@
+## [1.20.0](https://github.com/HaoDH/vbook-patche/compare/v1.19.0...v1.20.0) (2026-12-20)
+
+### ✨ New Features
+
+* **convert-editor:** translate the Chinese detail page (1.16.0) ([3edf4bd](https://github.com/HaoDH/vbook-patche/commit/3edf4bdf68617b32cc47e9fd8dbb69bc2367632e))
+
 ## [1.19.0](https://github.com/HaoDH/vbook-patche/compare/v1.18.0...v1.19.0) (2026-12-20)
 
 ### ✨ New Features
