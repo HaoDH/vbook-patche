@@ -306,7 +306,7 @@ function ceChineseSource(options, text, from) {
 }
 
 var CE_VERSION = 'whole-1';
-var CE_EDITOR_VERSION = '1.15.0';  // release version; package.py names the ZIP from this
+var CE_EDITOR_VERSION = '1.16.0';  // release version; package.py names the ZIP from this
 var CE_TABLE = 'edited_chapters';
 var CE_PROMPT_TABLE = 'editing_prompts';
 var CE_STYLES = {
@@ -1197,6 +1197,45 @@ function ceTocRequest(chunk, options, sig, done) {
         if (!title) continue;
         done[chunk[i]] = title;
         try { localDatabase.upsert(options.bookId, CE_TOC_TABLE, ceKey(chunk[i], sig), title); } catch (e) {}
+    }
+}
+
+// Detail page (source detail: book name, author, description, suggestions, comments) of a Chinese book, translated by the
+// AI when the text has Han characters (detail_translate, cloud only). One call per distinct text, stored per text so it is
+// paid once; a text another call is translating is waited for. Vietnamese text and any failure return the text as is.
+var CE_DETAIL_TABLE = 'ce_detail', CE_DETAIL_MAX = 6000;
+var CE_DETAIL_PROMPT = 'Bạn dịch thông tin truyện mạng tiếng Trung (tên truyện, tên tác giả, giới thiệu, bình luận) sang tiếng Việt tự nhiên, ' +
+    'đúng văn phong truyện. Tên truyện, tên người, địa danh, bút danh tác giả viết theo âm Hán Việt, viết hoa chữ cái đầu mỗi tiếng ' +
+    '(陈不语 -> Trần Bất Ngữ), không dùng pinyin. Giữ nguyên số dòng và thứ tự dòng, không thêm lời giải thích. ' +
+    'Trả JSON duy nhất {"text":"bản dịch"}.';
+function ceDetailText(text, options) {
+    var src = String(text || '');
+    if (!/[\u3400-\u9fff]/.test(src) || src.length > CE_DETAIL_MAX || ceConfig('detail_translate', 'true') !== 'true' ||
+        !options.bookId || !options.providerCtx || !options.providerCtx.key) return src;
+    var sig = JSON.stringify([CE_VERSION, 'detail1', options.model]), key = ceKey(src, sig);
+    var row = localDatabase.get(options.bookId, CE_DETAIL_TABLE, key);
+    if (row) return String(row);
+    var since = Number(localDatabase.get(options.bookId, CE_DETAIL_TABLE + '_wait', key) || 0);
+    if (new Date().getTime() - since < 70000) {
+        for (var tick = 0; tick < 60 && ceSleep(1000); tick++) {
+            row = localDatabase.get(options.bookId, CE_DETAIL_TABLE, key);
+            if (row) return String(row);
+        }
+        return src;
+    }
+    try { localDatabase.upsert(options.bookId, CE_DETAIL_TABLE + '_wait', key, String(new Date().getTime())); } catch (e0) {}
+    try {
+        var ctx = {}, base = options.providerCtx;
+        for (var c in base) if (Object.prototype.hasOwnProperty.call(base, c)) ctx[c] = base[c];
+        ctx.jsonMode = true; ctx.plain = false; ctx.maxTokens = 8192; ctx.timeout = 90000;
+        var out = String(ceProviderRequest(CE_DETAIL_PROMPT + ceMemoryContext(src, options), src, ctx, options.bookId).text).trim();
+        if (!out) return src;
+        out = ceApplyNames(out, out, options.memoryRows);
+        try { localDatabase.upsert(options.bookId, CE_DETAIL_TABLE, key, out); } catch (e1) {}
+        return out;
+    } catch (e) {
+        console.log('Không dịch được thông tin truyện (' + e.message + '); giữ nguyên văn.');
+        return src;
     }
 }
 

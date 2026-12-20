@@ -697,6 +697,20 @@ test('a TOC title another call is translating is waited for, not paid twice',()=
   assert.equal(other.run('translate.js','第1章 甲','zh','qaa','tableOfContent').data,'Chương 1: A');assert.equal(other.calls.length,0);assert.equal(other.sleeps.length,1);
 });
 
+// ---- 1.16.0: Chinese detail page ----
+test('Chinese detail text is translated once and cached; Vietnamese text, no key and errors return it unchanged',()=>{
+  const h=host();h.respond=input=>({'开局镇压长公主':'Khai cục trấn áp trưởng công chúa','陈不语':'Trần Bất Ngữ'})[input];
+  assert.equal(h.run('translate.js','开局镇压长公主','zh','qaa','detail').data,'Khai cục trấn áp trưởng công chúa');
+  assert.equal(h.run('translate.js','陈不语','zh','qaa','detail').data,'Trần Bất Ngữ');
+  assert.equal(h.run('translate.js','开局镇压长公主','zh','qaa','detail').data,'Khai cục trấn áp trưởng công chúa');
+  assert.equal(h.calls.length,2);assert.equal(h.calls[0].body.response_format.type,'json_object');assert.match(h.calls[0].body.messages[0].content,/Hán Việt/);
+  assert.equal(h.run('translate.js','Lâm động','vi','qaa','detail').data,'Lâm động');assert.equal(h.calls.length,2);
+  const nokey=host({api_key:''});assert.equal(nokey.run('translate.js','陈不语','zh','qaa','detail').data,'陈不语');assert.equal(nokey.calls.length,0);
+  const off=host({detail_translate:'false'});assert.equal(off.run('translate.js','陈不语','zh','qaa','detail').data,'陈不语');assert.equal(off.calls.length,0);
+  const http=host();http.status=500;http.errorBody='{}';const r=http.run('translate.js','陈不语','zh','qaa','detail');assert.equal(r.code,0);assert.equal(r.data,'陈不语');
+  assert.equal(host().run('translate.js','x','zh','qaa','discovery').data,'x');
+});
+
 // ---- 1.12.1: pinyin names, sticky last error ----
 test('pinyin names absent from the convert text get one fix-up call and are never learned',()=>{
   const h=host();let n=0;
