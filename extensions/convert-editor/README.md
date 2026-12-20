@@ -1,3 +1,10 @@
+## 1.16.1
+
+- **Ổn định hơn khi DeepSeek quá tải**: lỗi 5xx/429 (DeepSeek không tính phí) được thử lại 1 lần thay vì báo lỗi ngay.
+- Thời gian chờ mặc định của DeepSeek tăng từ 3 lên 5 phút: chương tiếng Trung dài thường mất 2–4 phút, trước đây dễ bị cắt khi đã tính phí.
+- Không gọi trùng một chương: khi APK không khóa được chương (app gốc hoặc nguồn cài mới), lượt đến sau chờ kết quả của lượt đang chạy thay vì gọi DeepSeek lần nữa.
+- Chương đã dịch xong vẫn hiển thị khi máy không lưu được cache hoặc bộ nhớ tên (trước đây báo lỗi dù đã tính phí).
+
 ## 1.16.0
 
 - **Dịch trang chi tiết truyện tiếng Trung**: tên truyện, tác giả, giới thiệu, truyện gợi ý và bình luận có chữ Hán được DeepSeek dịch sang tiếng Việt, tên theo âm Hán Việt (陈不语 → Trần Bất Ngữ). Mỗi đoạn lưu lại nên chỉ tốn token một lần. Chữ đã là tiếng Việt không gọi AI; lỗi thì giữ nguyên văn. Tắt được bằng “Dịch tên truyện, tác giả, giới thiệu tiếng Trung”.

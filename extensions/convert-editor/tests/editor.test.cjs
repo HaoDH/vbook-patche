@@ -118,7 +118,7 @@ test('missing API key fails before a paid request and never logs the saved key',
   const h=host({api_key:''});assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);assert.equal(h.calls.length,0);
   for(const status of [400,401,402,403,429,500]) {
     const a=host();a.status=status;const result=a.run('translate.js','Nội dung.','vi','qaa','chapterContent');
-    assert.equal(result.code,1);assert.equal(a.calls.length,1);assert.ok(![...a.rows.keys()].some(k=>k.includes('|edited_chapters|')));
+    assert.equal(result.code,1);assert.equal(a.calls.length,status===500?2:1,String(status));assert.ok(![...a.rows.keys()].some(k=>k.includes('|edited_chapters|')));
     assert.ok(!result.data.includes('test-key'));assert.ok(!a.logs.join('').includes('test-key'));
   }
 });
@@ -695,6 +695,29 @@ test('a TOC title another call is translating is waited for, not paid twice',()=
   const other=host();other.toc=[];other.sleeps=[];other.rows.set(pending.replace('ce_toc_wait','ce_toc_wait'),String(Date.now()));
   let n=0;const orig=other.rows.get.bind(other.rows);other.rows.get=k=>{if(k.includes('|ce_toc|')&&++n>1)return 'Chương 1: A';return orig(k);};
   assert.equal(other.run('translate.js','第1章 甲','zh','qaa','tableOfContent').data,'Chương 1: A');assert.equal(other.calls.length,0);assert.equal(other.sleeps.length,1);
+});
+
+// ---- 1.16.1: stability ----
+test('DeepSeek retries once on 5xx (not billed) and succeeds; bad output is never retried',()=>{
+  const h=host();h.statusFor=(u,n)=>n===1?503:200;h.errorBody='{}';h.respond=x=>x;
+  const r=h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(r.code,0);assert.equal(h.calls.length,2);
+  const bad=host();bad.rawContent='';assert.equal(bad.run('translate.js','Nội dung.','vi','qaa','chapterContent').code,1);assert.equal(bad.calls.length,1);
+});
+test('a finished chapter is shown even when the device cannot store it',()=>{
+  const h=host();h.respond=x=>'Đã sửa '+x;const up=h.rows.set.bind(h.rows);
+  h.rows.set=(k,v)=>{if(k.includes('|edited_chapters|'))throw new Error('disk full');return up(k,v);};
+  const r=h.run('translate.js','Nội dung.','vi','qaa','chapterContent');assert.equal(r.code,0);assert.equal(r.data,'Đã sửa Nội dung.');
+});
+test('without the APK lock a chapter already in flight is waited for instead of billed twice',()=>{
+  const h=host();h.sleeps=[];h.respond=x=>'Đã sửa '+x;
+  // First reader: edits and clears its in-flight mark.
+  assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').data,'Đã sửa Nội dung.');
+  const flight=[...h.rows.keys()].find(k=>k.includes('|ce_runtime|flight_'));assert.ok(flight);assert.equal(h.rows.get(flight),'');
+  // Second reader arrives while a mark is fresh: it waits and gets the stored result without a call.
+  const row=[...h.rows.entries()].find(([k])=>k.includes('|edited_chapters|'));h.rows.delete(row[0]);h.rows.set(flight,String(Date.now()));
+  let n=0;const get=h.rows.get.bind(h.rows);h.rows.get=k=>{if(k===row[0]&&++n>2)return row[1];return get(k);};
+  const calls=h.calls.length;assert.equal(h.run('translate.js','Nội dung.','vi','qaa','chapterContent').data,'Đã sửa Nội dung.');
+  assert.equal(h.calls.length,calls);assert.ok(h.sleeps.length>=1);
 });
 
 // ---- 1.16.0: Chinese detail page ----
